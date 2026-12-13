@@ -1,0 +1,246 @@
+.an {
+  container-type: inline-size;
+}
+.an-heading,
+.an-select,
+.an-sections,
+.an-sections button,
+.an-reset,
+.an-range,
+.an-range label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.an-heading {
+  justify-content: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.an-heading span,
+.an-foot {
+  font-size: 13px;
+  color: var(--ink);
+}
+.an-foot {
+  margin-top: 18px;
+  line-height: 1.7;
+}
+.an-reset {
+  font-size: 13px;
+  margin-left: auto;
+  color: var(--ink);
+  padding: 6px;
+}
+.an-reset:hover {
+  color: var(--accent);
+}
+.an-filters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 9px;
+}
+.an-select,
+.an-range input {
+  position: relative;
+  border: 1px solid #dfe3eb;
+  border-radius: 8px;
+  background: #fff;
+  color: #37445b;
+  font-size: 13px;
+  box-shadow: 0 1px 2px #17244606;
+}
+.an-select svg {
+  position: absolute;
+  pointer-events: none;
+  color: #5c6980;
+}
+.an-select svg:first-child {
+  left: 10px;
+}
+.an-select svg:last-child {
+  right: 9px;
+}
+.an-select select {
+  padding: 0 26px 0 32px;
+  height: 38px;
+  width: 100%;
+  appearance: none;
+  text-overflow: ellipsis;
+  border-radius: inherit;
+}
+.an-range {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--ink);
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.an-range input {
+  padding: 8px;
+}
+.an-sections {
+  gap: clamp(15px, 2.6cqw, 42px);
+  border-bottom: 1px solid var(--border);
+  margin: 10px 0 18px;
+}
+.an-sections button {
+  padding: 14px 0;
+  color: var(--ink);
+  font-weight: 550;
+  border-bottom: 2px solid transparent;
+}
+.an-sections [data-state='active'],
+.an-sections button:hover {
+  border-color: currentColor;
+  color: var(--accent);
+}
+.an-empty {
+  padding: 55px 20px;
+  text-align: center;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  color: var(--ink);
+}
+.an-empty .outline {
+  margin: auto;
+}
+@container (max-width:725px) {
+  .an-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .an-sections {
+    gap: 7px;
+    justify-content: space-between;
+  }
+}
+@container (max-width:530px) {
+  .an-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .an-select:last-child {
+    grid-column: span 2;
+  }
+  .an-heading {
+    gap: 7px;
+  }
+  .an-heading span {
+    font-size: 11px;
+  }
+  .an-sections button {
+    font-size: 13px;
+  }
+  .an-sections svg {
+    display: none;
+  }
+  .an-select select {
+    height: 42px;
+  }
+}
+.an-actions,
+.preset-head,
+.preset form,
+.preset-list,
+.preset-item,
+.preset button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.an-actions {
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.preset {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  margin-top: 12px;
+}
+.preset-head {
+  justify-content: space-between;
+}
+.preset p,
+.preset [role='status'] {
+  font-size: 13px;
+  color: var(--ink);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.preset [role='status']:not(:empty) {
+  margin-top: 10px;
+  color: var(--accent);
+}
+.preset form {
+  flex-wrap: wrap;
+}
+.preset form input {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 12px;
+  flex: 1;
+  max-width: 390px;
+  font-size: 13px;
+}
+.preset-list {
+  flex-wrap: wrap;
+  max-height: 215px;
+  overflow-y: auto;
+}
+.preset-list:not(:empty) {
+  margin-top: 10px;
+}
+.preset-item {
+  max-width: 100%;
+  gap: 0;
+  background: #f3f5fb;
+  border-radius: 8px;
+  color: #495272;
+  font-size: 13px;
+}
+.preset-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.preset-item button,
+.preset-head button {
+  padding: 9px;
+}
+.preset-item button:hover,
+.preset-head button:hover {
+  color: var(--accent);
+}
+.preset-item button:last-child {
+  flex-shrink: 0;
+}
+.preset-item button:last-child:hover {
+  color: #bb3629;
+}
+@container (max-width:660px) {
+  .an-actions {
+    width: 100%;
+    margin-left: 0;
+    gap: 6px;
+  }
+  .an-actions .outline {
+    font-size: 12px;
+    gap: 5px;
+    min-height: 36px;
+    padding: 0 8px;
+  }
+  .an-heading {
+    row-gap: 10px;
+  }
+  .preset {
+    padding: 12px;
+  }
+  .preset form input {
+    width: 100%;
+    flex-basis: 100%;
+  }
+}

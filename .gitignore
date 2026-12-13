@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.cache/
+*.sqlite*
+*.log
+*.jsonl
+.env*
+.DS_Store
+playwright-report/
+test-results/
+
+*.jsonl.zst
+*.csv
