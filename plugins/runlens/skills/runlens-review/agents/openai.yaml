@@ -1,0 +1,4 @@
+interface:
+  display_name: "Runlens 用量复盘"
+  short_description: "从本机 Runlens 比较近期任务量、Token 用量和工具失败情况"
+  default_prompt: "用 $runlens-review 看看合成演示里有多少轮任务能查到 Token。"

@@ -1,0 +1,14 @@
+{
+  "name": "runlens-local",
+  "interface": {
+    "displayName": "Runlens"
+  },
+  "plugins": [
+    {
+      "name": "runlens",
+      "source": { "source": "local", "path": "./plugins/runlens" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

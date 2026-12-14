@@ -8,6 +8,7 @@ import { join, resolve, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 import { createSearch, latestView } from './search.mjs'
+import { summaryResponse } from './summary.mjs'
 import { activityReader } from './activity.mjs'
 import { database, save } from './indexer.mjs'
 
@@ -49,6 +50,7 @@ export async function start({
   latestView(db)
   const search = createSearch(db, path, demo)
   let files, worker, timer
+  let summaryReady = demo
   const clients = new Set()
   function broadcast() {
     if (timer) return
@@ -96,6 +98,9 @@ export async function start({
         res.on('close', () => clients.delete(res))
         return
       }
+      if (route === '/api/summary') {
+        return summaryResponse(url.searchParams, demo, summaryReady, activity, reply)
+      }
       if (route === '/api/activity') {
         const gzip = acceptsGzip(req)
         const body = await activity(gzip)
@@ -137,6 +142,8 @@ export async function start({
     })
     let warned = false
     worker.on('message', (message) => {
+      if (message.ready !== undefined) summaryReady = message.ready
+      if (message.error) summaryReady = false
       if (message.error && !warned) {
         console.warn('有记录暂时无法读取，请检查目录权限。')
         warned = true
@@ -145,6 +152,9 @@ export async function start({
         files = message.total
         broadcast()
       }
+    })
+    worker.on('exit', () => {
+      summaryReady = false
     })
     worker.on('error', () => console.error('索引进程异常退出，请重启并检查日志目录及缓存权限。'))
   }

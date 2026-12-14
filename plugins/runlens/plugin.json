@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "runlens",
+  "version": "0.1.0",
+  "description": "在 Codex 中比较本机 Runlens 记录的任务量、Token 和工具失败情况。",
+  "repository": "https://github.com/huiming23344/Runlens",
+  "license": "MIT",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Runlens",
+        "shortDescription": "从本机看板读出汇总数字，比较两段时间的 Codex 用量",
+        "developerName": "Runlens",
+        "category": "Productivity",
+        "capabilities": ["Read"],
+        "defaultPrompt": ["用 Runlens 的合成演示说明如何判断 Token 数据是否完整。"]
+      }
+    }
+  }
+}

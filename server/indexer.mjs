@@ -167,10 +167,12 @@ export function scanner(db, root, createParser, notify) {
   const pending = new Map()
   return async function scan() {
     const files = []
+    let readable = true
     try {
       await collect(root, files)
     } catch (error) {
       if (error.code !== 'ENOENT' || error.path !== root) throw error
+      readable = false
     }
     const existing = new Map(
       db
@@ -198,6 +200,7 @@ export function scanner(db, root, createParser, notify) {
         (a, b) =>
           Number(existing.has(b.file)) - Number(existing.has(a.file)) || b.stat.mtimeMs - a.stat.mtimeMs,
       )
+    if (work.length || !readable) notify({ total, ready: false })
     const start = Date.now()
     for (const item of work) {
       const { file, stamp } = item
@@ -219,10 +222,14 @@ export function scanner(db, root, createParser, notify) {
         }
         notify({ total, changed: true })
       } catch {
+        readable = false
         notify({ total, error: true })
       }
       if (Date.now() - start > 1200) return 100
     }
+    // A missing session ID or a partial tail need not block valid sessions.
+    // A nonempty directory with no readable session headers is not an empty report.
+    notify({ total, ready: readable && (!total || pending.size < total) })
     return 1500
   }
 }
