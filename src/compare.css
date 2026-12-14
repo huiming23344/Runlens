@@ -1,6 +1,6 @@
 .cmp {
-  --cmp-a: #5046d9;
-  --cmp-b: #087b70;
+  --cmp-a: #4338ca;
+  --cmp-b: #04756c;
   container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -8,6 +8,14 @@
   overflow-wrap: anywhere;
   color: #23304a;
   font-variant-numeric: tabular-nums;
+}
+.cmp:has(.cmp-A[data-source='codex']) {
+  --cmp-a: var(--source-codex);
+  --cmp-b: var(--source-claude);
+}
+.cmp:has(.cmp-A[data-source='claude']) {
+  --cmp-a: var(--source-claude);
+  --cmp-b: var(--source-codex);
 }
 .cmp :is(p, small),
 .cmp-intro,
@@ -85,13 +93,16 @@
   color: white;
   flex-shrink: 0;
 }
-.cmp-A b,
+.cmp-A .cmp-head b,
 .cmp td:nth-child(2) i {
   background: var(--cmp-a);
 }
-.cmp-B b,
+.cmp-B .cmp-head b,
 .cmp td:nth-child(3) i {
   background: var(--cmp-b);
+}
+.cmp td:nth-child(3) i {
+  background-image: repeating-linear-gradient(135deg, #ffffff50 0 1.5px, transparent 1.5px 5px);
 }
 .cmp-head strong,
 .cmp-model span {
@@ -180,7 +191,7 @@
   font-weight: 550;
 }
 .cmp-track {
-  height: 4px;
+  height: 6px;
   background: #eff1f7;
   border-radius: 2px;
   margin-top: 4px;
@@ -221,8 +232,9 @@
   padding: 8px 12px;
 }
 .cmp-pills button[aria-pressed='true'] {
-  background: #eeedff;
-  color: var(--accent);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
 }
 .cmp-pills label {
   display: flex;

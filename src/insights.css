@@ -59,11 +59,24 @@
   opacity: 0.55;
   cursor: default;
 }
-.ins-root button:enabled:hover,
-.ins-root button[aria-pressed='true'] {
+.ins-root button:enabled:hover:not([aria-pressed='true']) {
   background: var(--ins-soft);
   color: var(--ins-blue);
   border-color: #cfd0f6;
+}
+.ins-root button[aria-pressed='true'] {
+  background: var(--tone, var(--accent));
+  color: white;
+  border-color: transparent;
+}
+.ins-root button[aria-pressed='true'] i {
+  background: white;
+}
+.ins-root .ins-paths button[aria-pressed='true'] {
+  background: #e7e8ff;
+  color: #3730a3;
+  border-color: #817adc;
+  box-shadow: inset 3px 0 var(--accent);
 }
 .ins-root :is(button, summary, select, [tabindex]):focus-visible {
   outline: 2px solid #6258e6;
@@ -77,6 +90,25 @@
   color: var(--ins-blue);
   border-color: #e0e2fb;
   background: #fafaff;
+}
+.ins-root .ins-link[data-outcome='error'] {
+  color: #b42318;
+  border-color: #f8b4b4;
+  background: #fff1f0;
+}
+.ins-root .ins-link[data-outcome='success'] {
+  color: #05634b;
+  border-color: #93dac1;
+  background: #e9faf1;
+}
+.ins-root .ins-link[data-outcome='inferred'] {
+  color: #92400e;
+  border: 1px dashed #ba7312;
+  background: #fffbeb;
+}
+.ins-root .ins-link[data-outcome]:enabled:hover:not([aria-pressed='true']) {
+  border-color: currentColor;
+  text-decoration: underline;
 }
 .ins-root .ins-link span,
 .ins-ops span {
@@ -287,7 +319,7 @@
 .ins-code span {
   text-align: right;
   user-select: none;
-  color: #657287;
+  color: #475569;
   border-right: 1px solid #64748b26;
 }
 .ins-meta {
@@ -295,34 +327,39 @@
   background: #edf3ff;
 }
 .ins-add {
-  color: #145439;
-  background: #e4f9ee;
+  color: #10503a;
+  background: #d4f7e6;
+  box-shadow: inset 3px 0 #047857;
 }
 .ins-del {
-  color: #832638;
-  background: #ffeeef;
+  color: #881d30;
+  background: #ffe1e4;
+  box-shadow: inset 3px 0 #b91c1c;
 }
 .ins-command {
-  --tone: #605bd8;
+  --tone: #3159a9;
 }
 .ins-file,
 .ins-revision {
-  --tone: #0a8b70;
+  --tone: #047857;
 }
 .ins-web,
 .ins-external {
-  --tone: #137abf;
+  --tone: #067794;
 }
 .ins-mcp,
-.ins-failure,
-.ins-retry {
-  --tone: #c46616;
+.ins-retry,
+.ins-slow {
+  --tone: #b45309;
+}
+.ins-failure {
+  --tone: #b91c1c;
 }
 .ins-agent {
-  --tone: #9755ce;
+  --tone: #7e36bd;
 }
 .ins-other {
-  --tone: #778498;
+  --tone: #526077;
 }
 .ins-bar {
   display: flex;
@@ -380,7 +417,17 @@
   color: var(--ins-dim);
 }
 .ins-tool small.ins-state-error {
-  color: #af2339;
+  color: #b91c1c;
+  font-weight: 700;
+}
+.ins-tool small.ins-state-success {
+  color: #047052;
+}
+.ins-tool small.ins-state-running {
+  color: #1d4ed8;
+}
+.ins-tool small.ins-state-aborted {
+  color: #92400e;
 }
 .ins-ops {
   padding-bottom: 10px;

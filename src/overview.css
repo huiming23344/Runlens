@@ -1,7 +1,8 @@
 .ov-root {
   container: overview / inline-size;
-  --ov-violet: #5c51df;
-  --ov-teal: #118b82;
+  --ov-main: #08796f;
+  --ov-child: repeating-linear-gradient(135deg, #ffffff40 0 1.5px, transparent 1.5px 5px) var(--an-child);
+  --ov-tokens: #8531ac;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
@@ -24,9 +25,9 @@
   margin: 0;
 }
 .ov-root small,
-.ov-fields span,
+.ov-fields > div > span,
 .ov-header,
-.ov-cards span,
+.ov-cards > div > span,
 .ov-detail,
 .ov-legend {
   font-size: 12px;
@@ -39,7 +40,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
-.ov-cards span,
+.ov-cards > div > span,
 .ov-head,
 .ov-legend,
 .ov-clear,
@@ -49,8 +50,10 @@
   align-items: center;
   gap: 8px;
 }
-.ov-cards span {
+.ov-cards > div > span {
   font-size: 13px;
+  color: #36445c;
+  font-weight: 550;
 }
 .ov-cards b {
   display: block;
@@ -61,16 +64,23 @@
   margin: 9px 0 4px;
 }
 .ov-cards svg {
-  color: var(--ov-violet);
+  color: var(--accent);
 }
 .ov-cards > div:nth-child(2) svg {
-  color: #a054c6;
+  color: var(--ov-tokens);
 }
 .ov-cards > div:nth-child(3) svg {
-  color: #357cc5;
+  color: #1d4ed8;
 }
 .ov-cards > div:nth-child(4) svg {
-  color: var(--ov-teal);
+  color: var(--an-ok);
+}
+.ov-cards .ov-alert {
+  background: var(--an-issue);
+  color: white;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-weight: 600;
 }
 .ov-head {
   justify-content: space-between;
@@ -90,13 +100,27 @@
   font-size: 12px;
   font-weight: 500;
 }
+.ov-switch button:hover {
+  color: #3730a3;
+  background: #e4e6fa;
+}
 .ov-switch button[aria-pressed='true'] {
-  color: var(--accent);
-  background: white;
+  color: white;
+  background: var(--accent);
   box-shadow: 0 1px 3px #18214124;
 }
 .ov-charts {
+  --metric: #4338ca;
   grid-template-columns: minmax(0, 1.75fr) minmax(310px, 1fr);
+}
+.ov-charts[data-metric='tokens'] {
+  --metric: var(--ov-tokens);
+}
+.ov-charts[data-metric='errors'] {
+  --metric: var(--an-issue);
+}
+.ov-charts > :first-child .ov-switch [aria-pressed='true'] {
+  background: var(--metric);
 }
 .ov-legend {
   gap: 15px;
@@ -109,14 +133,14 @@
 .ov-legend span:before {
   content: '';
   display: inline-block;
-  width: 9px;
-  height: 9px;
+  width: 13px;
+  height: 10px;
   margin-right: 6px;
-  background: var(--ov-violet);
+  background: var(--ov-main);
   border-radius: 3px;
 }
 .ov-legend span + span:before {
-  background: var(--ov-teal);
+  background: var(--ov-child);
 }
 .ov-plot {
   display: grid;
@@ -131,6 +155,7 @@
   justify-content: space-between;
   text-align: right;
   margin: -7px 0;
+  white-space: nowrap;
 }
 .ov-bars {
   height: 137px;
@@ -150,19 +175,22 @@
   display: block;
   width: min(73%, 44px);
   min-height: 2px;
-  background: var(--ov-violet);
+  background: var(--ov-main);
   border-radius: 5px 5px 0 0;
   overflow: hidden;
 }
 .ov-bars button > i > i {
   display: block;
-  background: var(--ov-teal);
+  background: var(--ov-child);
 }
 .ov-bars button:is(:hover, :focus-visible, [aria-pressed='true']):enabled {
   background: #f0effc;
 }
 .ov-bars button[aria-pressed='true'] {
-  box-shadow: inset 0 -3px #30249a;
+  box-shadow: inset 0 0 0 2px #312e81;
+}
+.ov-bars button[aria-pressed='true'] > i {
+  outline: 1px solid white;
 }
 .ov-dates {
   grid-column: 2;
@@ -190,9 +218,9 @@
   border-radius: 7px;
   outline-offset: -2px;
 }
-.ov-ranks span,
+.ov-ranks button > span,
 .ov-task > span:nth-child(2),
-.ov-task b {
+.ov-task > span > b {
   text-overflow: ellipsis;
   white-space: nowrap;
   overflow: hidden;
@@ -206,12 +234,19 @@
 .ov-ranks button > i > i {
   height: 100%;
   border-radius: inherit;
-  background: var(--ov-violet);
+  background: var(--an-source, var(--metric));
   display: block;
 }
+.ov-ranks [data-role='main'] > i > i {
+  background: var(--ov-main);
+}
+.ov-ranks [data-role='child'] > i > i {
+  background: var(--ov-child);
+}
 .ov-ranks button[aria-pressed='true'] {
-  background: #ededff;
-  color: var(--accent);
+  background: #e7e8ff;
+  color: #3730a3;
+  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 .ov-usage {
   scroll-margin-top: 16px;
@@ -257,7 +292,7 @@
   padding-left: 14px;
   border-left: 1px solid var(--border);
 }
-.ov-fields span {
+.ov-fields > div > span {
   display: block;
   font-size: 13px;
   white-space: nowrap;
@@ -268,18 +303,27 @@
   margin: 3px 0;
   font-weight: 600;
 }
-.ov-fields > div:is(:first-child, :nth-child(4)) span:before {
+.ov-fields [data-token] > span:before {
   content: '';
   display: inline-block;
-  height: 11px;
-  width: 4px;
+  height: 12px;
+  width: 5px;
   border-radius: 4px;
   margin-right: 6px;
-  background: var(--ov-violet);
+  background: #1d4ed8;
   vertical-align: -1px;
 }
-.ov-fields > div:nth-child(4) span:before {
-  background: #3082c4;
+.ov-fields [data-token='cached'] > span:before {
+  background: var(--an-ok);
+}
+.ov-fields [data-token='cacheWrite'] > span:before {
+  background: #b45309;
+}
+.ov-fields [data-token='output'] > span:before {
+  background: var(--ov-tokens);
+}
+.ov-fields [data-token='reasoning'] > span:before {
+  background: #be185d;
 }
 .ov-clear {
   padding: 7px 12px;
@@ -306,7 +350,7 @@
   align-items: center;
   padding: 12px 8px;
 }
-.ov-grid span:nth-child(n + 3) {
+.ov-grid > span:nth-child(n + 3) {
   text-align: right;
 }
 .ov-task {
@@ -315,19 +359,21 @@
 .ov-task svg {
   color: var(--ink);
 }
-.ov-task b {
+.ov-task > span > b {
   font-weight: 550;
   display: block;
   margin-bottom: 3px;
 }
-.ov-task span:nth-child(2) {
+.ov-task > span:nth-child(2) {
   color: var(--ink);
 }
-.ov-task .ov-errors {
-  color: #b13727;
+.ov-task .ov-errors,
+.ov-source-row .ov-errors {
+  color: var(--an-issue);
+  font-weight: 700;
 }
 .ov-task:hover,
-.ov-ranks button:hover,
+.ov-ranks button[aria-pressed='false']:hover,
 .ov-more:hover {
   background: #f6f7fd;
 }
@@ -381,7 +427,7 @@
   .ov-cards > div {
     padding: 12px;
   }
-  .ov-cards span {
+  .ov-cards > div > span {
     font-size: 12px;
     gap: 5px;
   }
@@ -390,7 +436,7 @@
     gap: 5px;
     padding: 12px 0;
   }
-  .ov-task span:nth-child(2) {
+  .ov-task > span:nth-child(2) {
     grid-row: 2;
     grid-column: 1;
   }
@@ -398,18 +444,18 @@
     grid-row: 1;
     grid-column: 2;
   }
-  .ov-task span:nth-child(n + 3) {
+  .ov-task > span:nth-child(n + 3) {
     text-align: left;
     grid-column: 1/-1;
     font-size: 12px;
   }
-  .ov-task span:nth-child(3):before {
+  .ov-task > span:nth-child(3):before {
     content: '耗时  ';
   }
-  .ov-task span:nth-child(4):before {
+  .ov-task > span:nth-child(4):before {
     content: 'Token  ';
   }
-  .ov-task span:nth-child(5):before {
+  .ov-task > span:nth-child(5):before {
     content: '工具失败  ';
   }
   .ov-header {
@@ -461,11 +507,15 @@
   border-radius: 7px;
   padding: 4px 8px;
 }
-.ov-mode button[aria-pressed='true'],
 .ov-mode button:hover {
   background: #eeedff;
   border-color: #c8c7ff;
   color: var(--accent);
+}
+.ov-mode button[aria-pressed='true'] {
+  color: white;
+  background: var(--accent);
+  border-color: var(--accent);
 }
 .ov-heat-key {
   justify-content: space-between;
@@ -518,21 +568,29 @@
 .ov-heat button:disabled {
   opacity: 1;
 }
+.ov-heat button:enabled {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--metric) 75%, black);
+}
+.ov-heat button[data-heat='0']:enabled {
+  color: #26344b;
+  background: white;
+  font-weight: 650;
+}
 .ov-heat button[data-heat='1'],
 .ov-heat-key i:first-child {
-  background: #d8d5ff;
+  background: color-mix(in srgb, var(--metric) 22%, white);
 }
 .ov-heat button[data-heat='2'],
 .ov-heat-key i:nth-child(2) {
-  background: #aca7f7;
+  background: color-mix(in srgb, var(--metric) 49%, white);
 }
 .ov-heat button[data-heat='3'],
 .ov-heat-key i:nth-child(3) {
-  background: #8177eb;
+  background: color-mix(in srgb, var(--metric) 80%, white);
 }
 .ov-heat button[data-heat='4'],
 .ov-heat-key i:nth-child(4) {
-  background: var(--ov-violet);
+  background: color-mix(in srgb, var(--metric) 70%, black);
 }
 .ov-heat button:is([aria-pressed='true'], :focus-visible, :hover):enabled {
   outline: 2px solid #312d72;
@@ -576,7 +634,7 @@
   text-align: right;
   font-weight: 550;
 }
-.ov-source-row span:first-child {
+.ov-source-row > span:first-child {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -596,9 +654,6 @@
 }
 .ov-source-row svg {
   color: var(--ink);
-}
-.ov-source-row .ov-errors {
-  color: #b13727;
 }
 .ov-source-head {
   font-size: 12px;
@@ -625,8 +680,8 @@ button.ov-source-row:hover {
   background: #f5f6fc;
 }
 button.ov-source-row[aria-pressed='true'] {
-  background: #efeeff;
-  color: var(--accent);
+  background: color-mix(in srgb, var(--an-source, var(--accent)) 8%, white);
+  box-shadow: inset 3px 0 var(--an-source, var(--accent));
 }
 button.ov-source-row[aria-pressed='true'] svg {
   transform: rotate(90deg);
@@ -642,7 +697,7 @@ button.ov-source-row[aria-pressed='true'] svg {
     gap: 9px;
     padding: 13px 7px;
   }
-  .ov-source-row span:first-child {
+  .ov-source-row > span:first-child {
     grid-column: 1/-1;
   }
   .ov-source-row span[data-title]:before {

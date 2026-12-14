@@ -1,3 +1,4 @@
+import { reportTarget } from '../plugins/runlens/skills/runlens-review/scripts/links.ts'
 import { createServer } from 'node:http'
 import { createHash } from 'node:crypto'
 import { Worker } from 'node:worker_threads'
@@ -95,15 +96,31 @@ export async function start({
       const host = req.headers.host
       const local = req.socket.localPort
       const origin = req.headers.origin
+      const url = new URL(req.url, 'http://' + host)
+      const route = url.pathname
+      const target = route === '/' && reportTarget(url.searchParams)
+      // Permit a user-activated, top-level link from a chat. Never make an
+      // exception for an API request, embedded document, or arbitrary URL.
+      const clicked =
+        target &&
+        req.headers['sec-fetch-dest'] === 'document' &&
+        req.headers['sec-fetch-mode'] === 'navigate' &&
+        req.headers['sec-fetch-user'] === '?1'
       if (
         ![`127.0.0.1:${local}`, `localhost:${local}`].includes(host) ||
         (origin && origin !== 'http://' + host) ||
-        req.headers['sec-fetch-site'] === 'cross-site'
+        (req.headers['sec-fetch-site'] === 'cross-site' && !clicked)
       )
         return reply(403, '{}')
       if (req.method !== 'GET') return reply(405, '{}')
-      const url = new URL(req.url, 'http://' + host)
-      const route = url.pathname
+      if (route === '/' && url.search) {
+        const plain = 'text/plain; charset=utf-8'
+        if (!target) return reply(400, 'Runlens 链接参数无效，请重新生成。', plain)
+        if ((target.mode === 'demo') !== demo)
+          return reply(409, 'Runlens 链接与服务模式不符，请核对演示或本机端口。', plain)
+        if (target.agent !== 'all' && !sourceStatus.some((s) => s.source === target.agent))
+          return reply(422, '当前服务未启用该来源，请核对 Runlens 端口。', plain)
+      }
       if (route === '/api/events') {
         res.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'keep-alive' })
         res.write('retry: 1500\n\n')

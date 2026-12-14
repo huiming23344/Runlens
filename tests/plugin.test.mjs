@@ -147,3 +147,64 @@ test('Codex report rejects alternate hosts, invalid windows and arbitrary option
     assert.doesNotMatch(result.stderr, /SECRET/)
   }
 })
+
+test('Codex formatted report only links to the requested local scope', async (t) => {
+  const app = await start({ demo: true, port: 0 })
+  t.after(app.close)
+  const port = new URL(app.url).port
+  const result = await run('--markdown', '--agent', 'codex', '--port', port)
+  assert.equal(result.code, 0, result.stderr)
+  assert.match(result.stdout, /合成演示 · Codex · 全部时间/)
+  assert.match(result.stdout, /46\.71K/)
+  assert.match(result.stdout, /13\/15 轮/)
+  assert.match(result.stdout, /86\.67%/)
+  assert.match(result.stdout, /缺少用量 \| 2 轮/)
+  assert.doesNotMatch(result.stdout, /购物车|cart|sessionId|sourceStatus|\.jsonl/)
+  const links = Array.from(result.stdout.matchAll(/\]\(([^)]+)\)/g), (match) => match[1])
+  assert.deepEqual(
+    links,
+    ['overview', 'tools', 'budget'].map((view) => app.url + '/?mode=demo&agent=codex&days=all&view=' + view),
+  )
+  const link = links[0]
+  assert.equal((await fetch(link.replace('demo', 'local'))).status, 409)
+  for (const url of [
+    link + '&q=hidden',
+    link + '&view=tools',
+    link.replace('days=all', 'days=3'),
+    link.replace('codex', 'other'),
+  ]) {
+    assert.equal((await fetch(url)).status, 400)
+  }
+  // API remains protected even on a top-level navigation.
+  const headers = { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'document', 'Sec-Fetch-User': '?1' }
+  assert.equal((await fetch(app.url + '/api/activity', { headers })).status, 403)
+  assert.equal((await fetch(link, { headers })).status, 403)
+})
+
+test('Markdown does not trust text, URL or parameters returned by a different local service', async (t) => {
+  const port = await listen(t, (_, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' })
+    const previous = { ...counts, tokens: 2_000_000_000, tokenTurns: 2 }
+    res.end(
+      JSON.stringify({
+        source: 'local',
+        days: '7',
+        current: { ...counts, title: 'SECRET' },
+        previous,
+        undated: 2,
+        links: ['https://invalid.example/SECRET'],
+        port: 8888,
+        error: 'SECRET',
+      }),
+    )
+  })
+  const result = await run('--markdown', '--local', '--days', '7', '--port', port)
+  assert.equal(result.code, 0, result.stderr)
+  assert.doesNotMatch(result.stdout, /SECRET|invalid\.example/)
+  assert.match(result.stdout, /本机 · Codex · 近 7 天/)
+  assert.match(result.stdout, /已知 Token \| 未知 \| 2B/)
+  assert.match(result.stdout, /2 轮无日期/)
+  assert.ok(
+    result.stdout.includes('http://127.0.0.1:' + port + '/?mode=local&agent=codex&days=7&view=overview'),
+  )
+})

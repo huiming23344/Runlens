@@ -77,6 +77,10 @@
   color: #5a6283;
   font-size: 12px;
 }
+.bud-summary .bud-pills span {
+  background: #fff1d6;
+  color: var(--an-warning);
+}
 .bud-track {
   margin: 19px 0 13px;
   border-radius: 10px;
@@ -84,7 +88,7 @@
   height: 9px;
 }
 .bud-track div {
-  background: #6156df;
+  background: var(--an-ok);
   height: 100%;
   border-radius: inherit;
 }
@@ -229,8 +233,8 @@
   border-radius: 6px;
 }
 .bud-modes [aria-pressed='true'] {
-  background: #eeedff;
-  color: #4840ca;
+  background: var(--accent);
+  color: white;
   font-weight: 600;
 }
 .bud details {

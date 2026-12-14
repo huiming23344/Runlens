@@ -186,7 +186,7 @@ function ToolRow({ tool: t, open, width }: { tool: ToolGroup; open: OpenActivity
   )
   const label = t.category === 'message' ? '消息' : categories[t.category]
   return (
-    <details className="pt-detail" onToggle={(e) => expand(e.currentTarget.open)}>
+    <details className="pt-detail" data-category={t.category} onToggle={(e) => expand(e.currentTarget.open)}>
       <summary>
         <div className="pt-head">
           <strong>{t.name}</strong>

@@ -1,3 +1,4 @@
+import { tokens, tokenLabel, tokenTitle } from './tokens'
 import { useMemo, useState, useRef, type RefObject, type ReactNode } from 'react'
 import { ArrowDown, ChevronRight, ArrowUpRight, Clock3, Coins, Layers3, Wrench, X } from 'lucide-react'
 import type { Activity, AnalysisProps } from './activity'
@@ -132,13 +133,13 @@ function Tokens({
         <span className="ov-scope">
           {scope} · {format(rows.length)} 轮
         </span>
-        <small>输入含缓存读取与写入，输出含推理。各项仅统计已知轮次。</small>
+        <small>输入含缓存读取与写入，输出含推理。各项仅统计已知轮次。K 千 · M 百万 · B 十亿 · T 万亿。</small>
       </div>
       <div className="ov-fields">
         {fields.map((f) => (
-          <div key={f.key}>
+          <div key={f.key} data-token={f.key}>
             <span>{f.label}</span>
-            <b>{format(f.value)}</b>
+            <b title={tokenTitle(f.value)}>{tokens(f.value)}</b>
             <small>
               {f.count} / {rows.length} 轮已知
             </small>
@@ -148,7 +149,6 @@ function Tokens({
     </section>
   )
 }
-const rateFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 })
 function SourceRow({
   item,
   active,
@@ -164,26 +164,24 @@ function SourceRow({
 }) {
   const label = model ? item.key : sourceName(item.key)
   const n = item.tasks.length
-  const rate =
-    item.rate === undefined
-      ? '未知'
-      : item.rate > 0 && item.rate < 0.01
-        ? '<0.01'
-        : rateFormat.format(item.rate)
+  const rate = tokens(item.rate)
   return (
     <>
       <button
         className={'ov-source-row' + (model ? ' ov-model-row' : '')}
+        data-source={model ? undefined : item.key}
         aria-pressed={active}
         onClick={onSelect}
       >
         <span title={label}>
           <ChevronRight size={15} />
-          <b>{label}</b>
+          <b className={model ? undefined : 'source-name'} data-source={model ? undefined : item.key}>
+            {label}
+          </b>
         </span>
         <span data-title="任务轮次">{format(n)}</span>
-        <span data-title="Token">
-          {format(item.usage.value)}
+        <span data-title="Token" title={tokenTitle(item.usage.value)}>
+          {tokens(item.usage.value)}
           <small>
             {format(item.usage.count)} / {format(n)} 轮已知
           </small>
@@ -195,7 +193,7 @@ function SourceRow({
         <span data-title="文件改动">{format(item.changes)}</span>
         <span
           data-title="输出 Token/s"
-          title={'已知输出 ' + format(item.output) + ' Token，合计请求耗时 ' + format(item.ms) + ' ms'}
+          title={'已知输出 ' + tokenLabel(item.output) + ' Token，合计请求耗时 ' + format(item.ms) + ' ms'}
         >
           {rate}
           <small>
@@ -358,14 +356,18 @@ function Evidence({ rows, open }: AnalysisProps) {
               {row.start && Number.isFinite(new Date(row.start).getTime())
                 ? when.format(row.start)
                 : '时间未知'}{' '}
-              · {sourceName(row.source)} · {row.parentId ? '子代理' : '主会话'}
+              ·{' '}
+              <b className="source-name" data-source={row.source || 'codex'}>
+                {sourceName(row.source)}
+              </b>{' '}
+              · {row.parentId ? '子代理' : '主会话'}
             </small>
           </span>
           <span title={row.project + ' · ' + (row.model || '未知模型')}>
             {row.project} · {row.model || '未知模型'}
           </span>
           <span>{duration(elapsed(row))}</span>
-          <span>{format(row.tokens)}</span>
+          <span title={tokenTitle(row.tokens)}>{tokens(row.tokens)}</span>
           <span className={errors(row) ? 'ov-errors' : ''}>{errors(row)} 次</span>
           <ArrowUpRight size={15} />
         </button>
@@ -385,6 +387,7 @@ export default function Overview({ rows, open }: AnalysisProps) {
   const [selectedDay, pickDay] = useState('')
   const [selectedGroup, pickGroup] = useState('')
   const [hover, inspect] = useState('')
+  const metricLabel = metric === 'tokens' ? tokenLabel : format
   const stats = useMemo(() => totals(rows), [rows])
   const { bins, step, missing } = useMemo(() => intervals(rows, metric, heat), [rows, metric, heat])
   const max = Math.max(1, ...bins.map((bin) => bin.total ?? 0))
@@ -403,7 +406,7 @@ export default function Overview({ rows, open }: AnalysisProps) {
             [
               Coins,
               'Token 用量',
-              format(stats.tokens.value),
+              tokens(stats.tokens.value),
               stats.tokens.count + ' / ' + rows.length + ' 轮已知',
             ],
             [Clock3, '单轮耗时中位数', duration(stats.median), stats.timed + ' / ' + rows.length + ' 轮已知'],
@@ -422,12 +425,14 @@ export default function Overview({ rows, open }: AnalysisProps) {
               <Icon size={16} />
               {label}
             </span>
-            <b>{value}</b>
-            <small>{hint}</small>
+            <b title={label === 'Token 用量' ? tokenTitle(stats.tokens.value) : undefined}>{value}</b>
+            <small className={label === '已记录工具操作' && stats.failed ? 'ov-alert' : undefined}>
+              {hint}
+            </small>
           </div>
         ))}
       </div>
-      <div className="ov-charts">
+      <div className="ov-charts" data-metric={metric}>
         <section className="ov-card">
           <div className="ov-head">
             <div className="ov-mode">
@@ -489,7 +494,7 @@ export default function Overview({ rows, open }: AnalysisProps) {
                             (bin.tasks.length
                               ? metrics[metric] +
                                 ' ' +
-                                format(bin.total) +
+                                metricLabel(bin.total) +
                                 ' · ' +
                                 bin.tasks.length +
                                 ' 轮' +
@@ -528,7 +533,9 @@ export default function Overview({ rows, open }: AnalysisProps) {
               ) : (
                 <div className="ov-plot">
                   <div className="ov-axis">
-                    <span>{short(max)}</span>
+                    <span title={metric === 'tokens' ? tokenTitle(max) : undefined}>
+                      {metric === 'tokens' ? tokens(max) : short(max)}
+                    </span>
                     <span>0</span>
                   </div>
                   <div className="ov-bars">
@@ -539,11 +546,11 @@ export default function Overview({ rows, open }: AnalysisProps) {
                         metrics[metric] +
                         ' ' +
                         (bin.tasks.length
-                          ? format(bin.total) +
+                          ? metricLabel(bin.total) +
                             ' · 主会话 ' +
-                            format(bin.main) +
+                            metricLabel(bin.main) +
                             ' · 子代理 ' +
-                            format(bin.child)
+                            metricLabel(bin.child)
                           : '无记录') +
                         (metric === 'tokens' ? ' · ' + bin.coverage + '/' + bin.tasks.length + ' 轮已知' : '')
                       return (
@@ -585,7 +592,8 @@ export default function Overview({ rows, open }: AnalysisProps) {
               <div className="ov-detail">
                 {active ? (
                   <span>
-                    {active.name} · {metrics[metric]} {format(active.total)}
+                    {active.name} · {metrics[metric]}{' '}
+                    {metric === 'tokens' ? tokens(active.total) : format(active.total)}
                     {metric === 'tokens'
                       ? '（' + active.coverage + '/' + active.tasks.length + ' 轮已知）'
                       : ''}
@@ -616,17 +624,19 @@ export default function Overview({ rows, open }: AnalysisProps) {
             {ranking.map((g) => (
               <button
                 key={g.key}
+                data-source={dimension === 'source' ? g.key : undefined}
+                data-role={dimension === 'role' ? (g.tasks[0].parentId ? 'child' : 'main') : undefined}
                 aria-pressed={group === g}
                 onClick={() => pickGroup(group === g ? '' : g.key)}
               >
                 <span title={g.name}>{g.name}</span>
-                <b>
+                <b title={metric === 'tokens' ? tokenTitle(g.value) : undefined}>
                   {metric === 'tokens' && g.coverage < g.tasks.length && (
                     <small>
                       {g.coverage}/{g.tasks.length} 轮已知 ·{' '}
                     </small>
                   )}
-                  {format(g.value)}
+                  {metric === 'tokens' ? tokens(g.value) : format(g.value)}
                 </b>
                 <i>
                   <i style={{ width: (100 * (g.value ?? 0)) / Math.max(1, ranking[0].value ?? 0) + '%' }} />

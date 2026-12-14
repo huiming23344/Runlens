@@ -1,3 +1,4 @@
+import type { ReportTarget } from '../plugins/runlens/skills/runlens-review/scripts/links'
 import React, { useState, useMemo } from 'react'
 import * as Tabs from '@radix-ui/react-tabs'
 import {
@@ -47,6 +48,7 @@ type Section = (typeof sections)[number][0]
 
 export default function Analysis({
   rows: all,
+  target,
   open,
   favorites,
   demo,
@@ -54,6 +56,7 @@ export default function Analysis({
   manageLabels,
   sourceStatus,
 }: AnalysisProps & {
+  target?: ReportTarget
   favorites: string[]
   demo: boolean
   library: ReturnType<typeof useLabels>
@@ -66,8 +69,12 @@ export default function Analysis({
     const timer = setInterval(() => setDay(new Date().toDateString()), 30000)
     return () => clearInterval(timer)
   }, [])
-  const [section, view] = useState<Section>('overview')
-  const [filters, update] = useState(initial)
+  const [section, view] = useState<Section>(target?.view ?? 'overview')
+  const [filters, update] = useState(() => ({
+    ...initial,
+    source: target && target.agent !== 'all' ? target.agent : '',
+    period: target && target.days !== 'all' ? target.days : '',
+  }))
   const set = (name: keyof typeof initial, value: string) => update((f) => ({ ...f, [name]: value }))
   const projects = useMemo(() => {
     const map = new Map(all.map((row) => [row.projectId, row.project]))

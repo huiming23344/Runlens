@@ -34,9 +34,9 @@ type Props = {
 
 const kinds = {
   command: [Terminal, '命令'],
-  file: [FilePenLine, '文件修改'],
+  file: [FilePenLine, '文件修改', '文件'],
   mcp: [Plug, 'MCP'],
-  web: [Globe, '网络工具'],
+  web: [Globe, '网络工具', '网页'],
   agent: [Bot, '代理'],
   message: [MessageSquareText, '消息'],
   other: [Wrench, '其他'],
@@ -224,7 +224,7 @@ function Player({ turn, now, selected, onSelect, onAgent }: Props) {
             </span>
           ))}
         </div>
-        <span className="wf-duration">耗时</span>
+        <span className="wf-duration">耗时 / 状态</span>
       </div>
       <div
         className={'wf-list' + (virtual ? ' wf-virtual' : '')}
@@ -236,7 +236,7 @@ function Player({ turn, now, selected, onSelect, onAgent }: Props) {
         <div style={virtual ? { height: filtered.length * rowHeight } : undefined}>
           <div style={virtual ? { transform: 'translateY(' + first * rowHeight + 'px)' } : undefined}>
             {visible.map(({ step, index }) => {
-              const [Icon, kind] = kinds[step.category]
+              const [Icon, kind, shortKind = kind] = kinds[step.category]
               const [Status, status] = statuses[step.status]
               const stop = finish(step, now)
               const length = stop === undefined ? undefined : stop - step.start
@@ -283,6 +283,7 @@ function Player({ turn, now, selected, onSelect, onAgent }: Props) {
                       <span className="wf-number">{String(index + 1).padStart(2, '0')}</span>
                       <span className="wf-icon">
                         <Icon size={15} />
+                        <span>{shortKind}</span>
                       </span>
                       <span className="wf-title">{title}</span>
                       {step.retryOf && (
@@ -307,6 +308,9 @@ function Player({ turn, now, selected, onSelect, onAgent }: Props) {
                       {replay && <span className="wf-cursor" />}
                     </span>
                     <span className="wf-duration">
+                      {!future && !active && step.status === 'error' && (
+                        <span className="wf-failed">{status}</span>
+                      )}
                       {future ? '·' : active ? span(position - offset) : durationText}
                       {!future &&
                         (active ? <LoaderCircle className="wf-spin" size={14} /> : <Status size={14} />)}

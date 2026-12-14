@@ -45,13 +45,15 @@
   font-size: 12px;
   font-weight: 550;
 }
-.mon-card button:hover {
+.mon-card button:where(:hover) {
   background: #f7f8fd;
 }
-.mon-filters button[aria-pressed='true'] {
-  background: #efefff;
-  color: #4338ca;
-  border-color: #cdccf9;
+.mon-filters button[aria-pressed='true'],
+.mon-range button[aria-pressed='true'],
+.mon-control[aria-expanded='true'] {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
 }
 .mon-row {
   width: 100%;
@@ -81,13 +83,15 @@
 .mon-task svg {
   vertical-align: -2px;
   margin-right: 4px;
+  color: var(--an-child);
 }
 .mon-task > span {
   font-size: 12px;
 }
 .mon-row em {
   font-style: normal;
-  color: #af391f;
+  color: var(--an-issue);
+  font-weight: 600;
   margin-left: 4px;
 }
 .mon-status {
@@ -95,24 +99,26 @@
   border-radius: 18px;
   padding: 3px 10px;
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 600;
+  color: #3a4963;
+  background: #eef1f6;
 }
 .mon-active {
-  background: #ebeaff;
-  color: #4841c3;
+  background: #dbeafe;
+  color: #1d4ed8;
 }
 .mon-stale,
 .mon-aborted {
-  background: #fff3de;
-  color: #8b4c11;
+  background: #ffedc3;
+  color: var(--an-warning);
 }
 .mon-error {
-  background: #ffeaea;
-  color: #af391f;
+  background: var(--an-issue);
+  color: white;
 }
 .mon-success {
-  background: #def7ec;
-  color: #087054;
+  background: #ccf6e4;
+  color: #065f46;
 }
 .mon-empty {
   text-align: center;
@@ -211,7 +217,7 @@
   gap: 4px;
   padding: 13px;
 }
-.mon-sys span {
+.mon-sys > div > span {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -238,12 +244,6 @@
   border: 1px solid var(--border);
   background: white;
   padding: 6px 12px;
-}
-.mon-range button[aria-pressed='true'],
-.mon-control[aria-expanded='true'] {
-  background: #eeedff;
-  color: #4338ca;
-  border-color: #cfcaf9;
 }
 @container monitor (max-width:620px) {
   .mon-diagnostics {
@@ -296,19 +296,15 @@
   border-radius: 6px;
   border: 1px solid var(--border);
 }
-.mon-sources li > span:first-child {
-  font-weight: 550;
-  color: #22314a;
-}
 .mon-sources .mon-source-ready {
-  color: #087054;
+  color: var(--an-ok);
 }
 .mon-sources .mon-source-error {
-  color: #af391f;
+  color: var(--an-issue);
 }
 .mon-sources .mon-source-partial {
-  color: #8b4c11;
+  color: var(--an-warning);
 }
 .mon-sources .mon-source-loading {
-  color: #4841c3;
+  color: #1d4ed8;
 }

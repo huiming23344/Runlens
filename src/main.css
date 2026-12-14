@@ -13,6 +13,8 @@
   --border: #e3e7ef;
   --ink: #59677d;
   --accent: #5046d9;
+  --source-codex: #1d4ed8;
+  --source-claude: #b94314;
 }
 body {
   font-size: 14px;
@@ -38,7 +40,7 @@ button:disabled {
   opacity: 0.5;
 }
 :focus-visible {
-  outline: 3px solid #858afa;
+  outline: 3px solid var(--accent);
   outline-offset: 1px;
 }
 svg {
@@ -142,7 +144,7 @@ nav button:hover,
 }
 .field:focus-within,
 .turn:focus-within {
-  outline: 2px solid #929aff;
+  outline: 2px solid var(--accent);
 }
 .field :focus {
   outline: 0;
@@ -180,14 +182,18 @@ nav button {
   border-radius: 9px;
   margin-bottom: 4px;
 }
+nav button:focus-visible {
+  outline-offset: -3px;
+}
 nav strong {
   font-weight: 500;
   font-size: 13.5px;
 }
 nav small {
-  margin: 7px 0 0 23px;
+  margin: 7px 0 0;
   justify-content: space-between;
-  color: #68748a;
+  gap: 6px;
+  color: var(--ink);
   font-size: 11.5px;
   white-space: nowrap;
 }
@@ -199,17 +205,42 @@ nav span,
   overflow: hidden;
 }
 nav svg {
-  color: #7a869b;
+  color: #65738b;
 }
-nav [aria-current='true'] {
-  background: #eeedff;
-  color: #4840ca;
+nav button[aria-current='true'] {
+  background: #ebeefe;
+  box-shadow: inset 3px 0 var(--accent);
+  color: #3730a3;
 }
 nav [aria-current='true'] strong {
   font-weight: 600;
 }
-nav [aria-current='true'] :is(svg, small) {
-  color: #5c56bf;
+nav [aria-current='true'] svg {
+  color: var(--accent);
+}
+nav .lucide-bot {
+  color: #7e36bd;
+}
+.source-name {
+  color: var(--source-codex);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.source-name::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+  margin: 0 5px 1px 1px;
+}
+.source-name[data-source='claude'] {
+  color: var(--source-claude);
+}
+.source-name[data-source='claude']::before {
+  border-radius: 1px;
+  transform: rotate(45deg);
 }
 .privacy,
 .pages {
@@ -270,17 +301,24 @@ main {
   white-space: nowrap;
 }
 .success {
-  background: #def7ec;
-  color: #087054;
+  background: #cbf5e4;
+  color: #036346;
 }
 .running {
-  color: #3c48b8;
-  background: #e5eaff;
+  color: #1845b1;
+  background: #dbeafe;
 }
-.error,
 .aborted {
-  color: #ae372c;
-  background: #ffede8;
+  color: #8c4109;
+  background: #ffebbf;
+}
+.error {
+  color: #a1121c;
+  background: #ffe0df;
+}
+.unknown {
+  background: #e2e8f0;
+  color: #3b4b63;
 }
 .turn {
   position: relative;
@@ -337,16 +375,16 @@ h1 {
   margin-bottom: 9px;
 }
 .metrics svg {
-  color: #635ae0;
+  color: #4338ca;
 }
 .metrics > div:nth-child(2) svg {
-  color: #a054c6;
+  color: #8531ac;
 }
 .metrics > div:nth-child(3) svg {
-  color: #357cc5;
+  color: #1d4ed8;
 }
 .metrics > div:last-child svg {
-  color: #098579;
+  color: #047857;
 }
 .metrics b {
   font-size: 26px;
@@ -360,25 +398,35 @@ h1 {
   margin-left: 9px;
   white-space: nowrap;
 }
-.metrics > div:nth-child(3) small {
-  color: #b44b36;
+.metrics > div:nth-child(3) small:not(:empty) {
+  width: fit-content;
+  padding: 2px 6px;
+  font-weight: 600;
+  border-radius: 5px;
+  color: #fff;
+  background: #b91c1c;
 }
 .tabs {
-  gap: 28px;
+  gap: 10px;
   border-bottom: 1px solid var(--border);
   margin: 16px 0;
 }
 .tabs button {
-  padding: 14px 2px;
+  padding: 12px;
   color: var(--ink);
   font-weight: 550;
   white-space: nowrap;
+  border-radius: 7px 7px 0 0;
   border-bottom: 2px solid transparent;
 }
-.tabs [data-state='active'],
 .tabs button:hover {
   color: var(--accent);
-  border-color: currentColor;
+  border-color: #a8aaff;
+}
+.tabs button[data-state='active'] {
+  background: #e7e8ff;
+  color: #3730a3;
+  border-color: var(--accent);
 }
 .panel {
   overflow: hidden;
@@ -497,6 +545,7 @@ body:has(dialog[open]) {
     margin: 9px 0 12px;
   }
   .tabs button {
+    padding: 12px 6px;
     font-size: 13px;
     gap: 5px;
   }
@@ -599,8 +648,8 @@ body:has(dialog[open]) {
   font-weight: 550;
 }
 .bar .switcher button[aria-pressed='true']:not(.live) {
-  background: white;
-  color: #4940cf;
+  background: var(--accent);
+  color: white;
   box-shadow: 0 1px 4px #1222491c;
 }
 .crumb {
@@ -619,12 +668,26 @@ body:has(dialog[open]) {
 }
 .usage-list > div {
   display: flex;
+  align-items: center;
+  gap: 12px;
   justify-content: space-between;
   border-bottom: 1px solid var(--border);
   padding: 10px 0;
 }
 .usage-list dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+  line-height: 1.35;
   font-weight: 600;
+}
+.usage-list dd small {
+  display: block;
+  margin-top: 3px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 400;
 }
 @media (max-width: 650px) {
   .crumb {

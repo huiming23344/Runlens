@@ -1,8 +1,8 @@
 .wf {
   --wf-ink: #27344a;
-  --wf-muted: #637086;
-  --wf-line: #e9edf3;
-  --wf-accent: #5146db;
+  --wf-muted: #526077;
+  --wf-line: #dfe5ef;
+  --wf-accent: var(--accent);
   --wf-inset: 20px;
   --wf-label: 32%;
   --wf-end: 100px;
@@ -196,39 +196,43 @@
   position: relative;
   height: 49px;
   border-bottom: 1px solid var(--wf-line);
-  --wf-color: #65758a;
+  --wf-color: #526077;
 }
 .wf-row:last-child {
   border-bottom-color: transparent;
 }
 .wf-row:hover {
-  background: #f8f9fc;
+  background: #f0f4fa;
 }
 .wf-command {
-  --wf-color: #6366ed;
+  --wf-color: #3159a9;
 }
 .wf-file {
-  --wf-color: #0d9488;
+  --wf-color: #047857;
 }
 .wf-mcp {
-  --wf-color: #a855e9;
+  --wf-color: #b45309;
 }
 .wf-web {
-  --wf-color: #0284c7;
+  --wf-color: #067c9d;
 }
 .wf-agent {
-  --wf-color: #d97706;
+  --wf-color: #7e36bd;
+}
+.wf-message {
+  --wf-color: #9c3f79;
 }
 .wf-error {
-  --wf-color: #e05454;
-  background: #fff9f8;
+  color: #8f151c;
+  background: #fff0ef;
+  box-shadow: inset 3px 0 #b91c1c;
 }
-.wf-aborted {
-  --wf-color: #818898;
+.wf-error:hover {
+  background: #ffe5e2;
 }
-.wf-selected,
-.wf-active {
-  background: #f3f4ff;
+.wf-row.wf-selected,
+.wf-row.wf-active {
+  background: #e7e8ff;
   box-shadow: inset 3px 0 var(--wf-accent);
 }
 .wf-open {
@@ -242,7 +246,7 @@
   padding: 0 16px 0 var(--wf-inset);
 }
 .wf-number {
-  color: #748097;
+  color: var(--wf-muted);
   font-size: 11px;
   min-width: 17px;
 }
@@ -253,8 +257,30 @@
   width: 26px;
   height: 26px;
   border-radius: 7px;
-  background: color-mix(in srgb, var(--wf-color) 10%, white);
-  color: color-mix(in srgb, var(--wf-color) 83%, black);
+  background: color-mix(in srgb, var(--wf-color) 12%, white);
+  color: color-mix(in srgb, var(--wf-color) 81%, black);
+}
+.wf-icon span,
+.wf-failed {
+  display: none;
+}
+@container waterfall (min-width: 960px) {
+  .wf-head,
+  .wf-row {
+    --wf-end: 130px;
+  }
+  .wf-icon {
+    display: flex;
+    justify-content: center;
+    gap: 5px;
+    width: 60px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .wf-icon span,
+  .wf-failed {
+    display: inline;
+  }
 }
 .wf-title {
   white-space: nowrap;
@@ -266,13 +292,17 @@
 }
 .wf-note,
 .wf-retry {
-  color: #92400e;
-  background: #fff4dd;
+  color: #843809;
+  background: #ffebbf;
   white-space: nowrap;
   border-radius: 4px;
   font-size: 11px;
   padding: 2px 4px;
   gap: 3px;
+}
+.wf-note {
+  color: #46536a;
+  background: #e6eaf1;
 }
 .wf-reserve {
   width: 20px;
@@ -286,7 +316,7 @@
   width: 28px;
   height: 30px;
   border-radius: 6px;
-  color: var(--wf-muted);
+  color: #7e36bd;
   display: grid;
   place-items: center;
 }
@@ -304,7 +334,7 @@
 }
 .wf-bar {
   position: absolute;
-  height: 13px;
+  height: 14px;
   min-width: 5px;
   background: var(--wf-color);
   border-radius: 4px;
@@ -314,26 +344,43 @@
   height: 8px;
   border-radius: 2px;
 }
-.wf-running .wf-bar,
+.wf-agent .wf-bar {
+  background-image: repeating-linear-gradient(120deg, transparent 0 5px, #ffffff38 5px 7px);
+}
+.wf-error .wf-bar {
+  background: #b91c1c;
+}
+.wf-aborted .wf-bar {
+  background: #64748b;
+}
+.wf-running .wf-bar {
+  background-image: repeating-linear-gradient(120deg, transparent 0 4px, #ffffff66 4px 7px);
+}
 .wf-estimate {
-  background-image: repeating-linear-gradient(120deg, transparent 0 4px, #ffffff5e 4px 7px);
+  outline: 1px dashed white;
+  outline-offset: -2px;
 }
 .wf-duration {
   gap: 9px;
   padding-right: var(--wf-inset);
   justify-content: flex-end;
   font-size: 12px;
-  color: #58667b;
+  color: var(--wf-muted);
 }
-.wf-success .wf-duration svg {
-  color: #059669;
+.wf-success:not(.wf-active) .wf-duration svg {
+  color: #047857;
+  stroke-width: 2.6;
 }
 .wf-error .wf-duration {
-  color: #bb3629;
+  color: #b91c1c;
+  font-weight: 600;
+}
+.wf-aborted .wf-duration {
+  color: #8c4109;
 }
 .wf-running .wf-duration,
 .wf-active .wf-duration {
-  color: var(--wf-accent);
+  color: #1d4ed8;
 }
 .wf-cursor {
   position: absolute;
@@ -343,8 +390,11 @@
   background: var(--wf-accent);
   box-shadow: 0 0 0 1px #fff7;
 }
-.wf-future :is(.wf-main, .wf-bar) {
-  opacity: 0.48;
+.wf-future .wf-main {
+  color: var(--wf-muted);
+}
+.wf-future .wf-bar {
+  opacity: 0.35;
 }
 .wf-empty {
   padding: 48px 16px;

@@ -1,3 +1,4 @@
+import { tokens, tokenTitle } from './tokens'
 import { sourceName } from './sources'
 import { useMemo, useState } from 'react'
 import { ArrowLeftRight, ArrowUpRight, ChevronDown, Search, X } from 'lucide-react'
@@ -129,7 +130,10 @@ function Picker({
       </label>
       <div className="cmp-model">
         <span title={models}>
-          {sourceName(session.source)} · {models}
+          <b className="source-name" data-source={session.source || 'codex'}>
+            {sourceName(session.source)}
+          </b>{' '}
+          · {models}
         </span>
         <button onClick={() => open(selected)} aria-label={'打开 ' + side + ' 回放'}>
           {scope.length > 1 ? '回放最近一轮' : '打开回放'}
@@ -145,11 +149,13 @@ function Metric({
   left,
   right,
   time = false,
+  usage = false,
 }: {
   title: string
   left: number | Totals['tokens']
   right: number | Totals['tokens']
   time?: boolean
+  usage?: boolean
 }) {
   const values = [left, right].map((n) => (typeof n === 'number' ? { known: 1, size: 1, total: n } : n))
   const [a, b] = values
@@ -159,8 +165,8 @@ function Metric({
     <tr>
       <th scope="row">{title}</th>
       {values.map(({ total, size, known }, i) => (
-        <td key={i}>
-          {known ? (time ? duration(total) : formatNumber(total)) : '未知'}
+        <td key={i} title={known && usage ? tokenTitle(total) : undefined}>
+          {known ? (time ? duration(total) : usage ? tokens(total) : formatNumber(total)) : '未知'}
           {known > 0 && known < size && (
             <small>
               仅 {known}/{size} 轮
@@ -173,7 +179,9 @@ function Metric({
           )}
         </td>
       ))}
-      <td>{signed(delta, time)}</td>
+      <td title={usage ? tokenTitle(delta) : undefined}>
+        {usage && delta ? (delta > 0 ? '+' : '') + tokens(delta) : signed(delta, time)}
+      </td>
     </tr>
   )
 }
@@ -293,7 +301,7 @@ function Channel({ side, rows, open }: { side: Side; rows: Activity[]; open: Ope
     ...new Set(rows.map((row) => (row.model === 'mixed' ? '混合模型' : row.model || '模型未知'))),
   ].join('、')
   return (
-    <div className={'cmp-card cmp-' + side}>
+    <div className={'cmp-card cmp-' + side} data-source={recent.source || 'codex'}>
       <div className="cmp-head">
         <b>{side}</b>
         <strong>{sourceName(recent.source)}</strong>
@@ -412,13 +420,13 @@ export default function Compare({ rows, open }: AnalysisProps) {
                 <Metric title="轮次" left={leftRows.length} right={rightRows.length} />
                 {channels && <Metric title="子代理轮次" left={a.children} right={b.children} />}
                 <Metric title="耗时合计" left={a.duration} right={b.duration} time />
-                <Metric title="Token" left={a.tokens} right={b.tokens} />
-                {channels && <Metric title="每轮平均 Token" left={a.meanTokens} right={b.meanTokens} />}
-                <Metric title="输入 Token" left={a.input} right={b.input} />
-                <Metric title="其中缓存命中" left={a.cached} right={b.cached} />
-                <Metric title="其中缓存写入" left={a.cacheWrite} right={b.cacheWrite} />
-                <Metric title="输出 Token" left={a.output} right={b.output} />
-                <Metric title="其中推理" left={a.reasoning} right={b.reasoning} />
+                <Metric usage title="Token" left={a.tokens} right={b.tokens} />
+                {channels && <Metric usage title="每轮平均 Token" left={a.meanTokens} right={b.meanTokens} />}
+                <Metric usage title="输入 Token" left={a.input} right={b.input} />
+                <Metric usage title="其中缓存命中" left={a.cached} right={b.cached} />
+                <Metric usage title="其中缓存写入" left={a.cacheWrite} right={b.cacheWrite} />
+                <Metric usage title="输出 Token" left={a.output} right={b.output} />
+                <Metric usage title="其中推理" left={a.reasoning} right={b.reasoning} />
                 <Metric title="工具调用" left={a.calls} right={b.calls} />
                 <Metric title="失败调用" left={a.errors} right={b.errors} />
                 <Metric title="疑似重试" left={a.retries} right={b.retries} />

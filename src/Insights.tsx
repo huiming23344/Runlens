@@ -82,7 +82,13 @@ function Evidence({ steps, ctx }: { steps: Step[]; ctx: Context }) {
   return (
     <div className="ins-row">
       {steps.slice(0, more).map((s) => (
-        <button className="ins-link" key={s.id} title={s.title} onClick={() => ctx.onSelect(s.id)}>
+        <button
+          className="ins-link"
+          data-outcome={s.inferred ? 'inferred' : s.status}
+          key={s.id}
+          title={s.title}
+          onClick={() => ctx.onSelect(s.id)}
+        >
           <span>
             #{ctx.numbers.get(s)} {s.name} · {s.inferred ? '推断' : status[s.status]}
           </span>

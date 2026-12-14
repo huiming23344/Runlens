@@ -1,3 +1,4 @@
+import { tokens, tokenTitle } from './tokens'
 import { useEffect, useMemo, useState, useRef } from 'react'
 import {
   Activity as Pulse,
@@ -52,14 +53,17 @@ function MonitorRow({ signal, now, open }: { signal: Signal; now: number; open: 
               子代理 ·{' '}
             </>
           )}
-          {sourceName(row.source)} · {row.project} · {row.model || '模型未知'}
+          <b className="source-name" data-source={row.source || 'codex'}>
+            {sourceName(row.source)}
+          </b>{' '}
+          · {row.project} · {row.model || '模型未知'}
         </span>
       </span>
       <span className="mon-detail">
         <span>
           {calls.toLocaleString()} 次操作 {errors > 0 && <em>{errors} 次失败</em>}
         </span>
-        <span>Token {row.tokens?.toLocaleString() ?? '未知'}</span>
+        <span title={tokenTitle(row.tokens)}>Token {tokens(row.tokens)}</span>
       </span>
       <span className="mon-time">
         <span>

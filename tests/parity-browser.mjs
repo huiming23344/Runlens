@@ -2,6 +2,7 @@
 // from the browser's temporary directory and deleted after each assertion.
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
+import { tokens } from '../src/tokens.ts'
 import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { start } from '../server/index.mjs'
@@ -104,8 +105,8 @@ async function run(browser, app, width, report, index) {
     ['其中缓存写入', child.usage.cacheWrite],
   ]) {
     assert.equal(
-      await usage.locator('.usage-list div').filter({ hasText: name }).locator('dd').textContent(),
-      count.toLocaleString('en-US'),
+      await usage.locator('.usage-list div').filter({ hasText: name }).locator('dd').innerText(),
+      tokens(count) + (count >= 1000 ? '\n' + count.toLocaleString('en-US') : ''),
     )
   }
   await layout('Claude child replay')
@@ -184,7 +185,7 @@ async function run(browser, app, width, report, index) {
   assert.equal(await usageCard.evaluate((card) => document.activeElement === card), true)
   assert.match(await usageCard.locator('.ov-scope').innerText(), /Claude Code · claude-sonnet-4-5 · 9 轮/)
   const writeField = usageCard.locator('.ov-fields > div').filter({ hasText: '缓存写入' })
-  assert.equal(await writeField.locator('b').innerText(), '1,152')
+  assert.equal(await writeField.locator('b').innerText(), '1.15K')
   assert.match(await writeField.innerText(), /9 \/ 9 轮已知/)
   await page.locator('.ov-list .ov-clear').click()
   await page.locator('.ov-sources button.ov-source-row').filter({ hasText: 'Codex' }).first().click()
@@ -211,7 +212,7 @@ async function run(browser, app, width, report, index) {
   assert.deepEqual(before.slice(0, 2).sort(), ['15', '9'])
   assert.equal(before[2], before[0] === '15' ? '−6' : '+6')
   const writes = await metric('其中缓存写入').locator('td').allTextContents()
-  assert.equal(writes[before.indexOf('9')], '1,152')
+  assert.equal(writes[before.indexOf('9')], '1.15K')
   assert.equal(writes[before.indexOf('15')], '未知')
   assert.equal(writes[2], '—')
   await button('交换 A / B').click()
@@ -226,9 +227,9 @@ async function run(browser, app, width, report, index) {
   assert.match(await page.locator('.cmp-A .cmp-model').innerText(), /Codex · gpt-5/)
   assert.match(await page.locator('.cmp-B .cmp-model').innerText(), /Claude Code · claude-sonnet-4-5/)
   const delta = metric('Token')
-  assert.match(await delta.innerText(), /−17,166/)
+  assert.match(await delta.innerText(), /−17\.17K/)
   await button('交换 A / B').click()
-  assert.match(await delta.innerText(), /\+17,166/)
+  assert.match(await delta.innerText(), /\+17\.17K/)
   await layout('cross-source comparison')
   await tab('概览')
   await scope('claude', claude)

@@ -1,3 +1,4 @@
+import { tokens, tokenTitle } from './tokens'
 import { useEffect, useState } from 'react'
 import type { SourceStatus } from './types'
 import { sourceName } from './sources'
@@ -33,10 +34,18 @@ const n = (value: number | null) =>
   value === null ? '未知' : value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
 function rate(value: number | null) {
   if (value === null) return '未知'
-  return (value > 0 && value < 0.01 ? '<0.01' : n(value)) + ' Token/s'
+  return tokens(value) + ' Token/s'
 }
-const sample = (tokens: number | null, ms: number | null) =>
-  ms === null ? '' : ' · ' + n(tokens) + ' Token / ' + (ms < 1000 ? n(ms) + ' ms' : n(ms / 1000) + ' 秒')
+const sample = (amount: number | null, ms: number | null) =>
+  ms === null ? (
+    ''
+  ) : (
+    <>
+      {' '}
+      · <span title={tokenTitle(amount)}>{tokens(amount)} Token</span> /{' '}
+      {ms < 1000 ? n(ms) + ' ms' : n(ms / 1000) + ' 秒'}
+    </>
+  )
 const messages = {
   loading: '扫描中',
   ready: '已就绪',
@@ -136,7 +145,9 @@ export default function Diagnostics({
               <ul className="mon-sources">
                 {channels.map(({ source, files, indexed, state }) => (
                   <li key={source}>
-                    <span>{sourceName(source)}</span>
+                    <span className="source-name" data-source={source}>
+                      {sourceName(source)}
+                    </span>
                     <span className={'mon-source-' + state}>{messages[state]}</span>
                     <small>
                       {n(indexed)} / {n(files)} 个文件
@@ -162,7 +173,10 @@ export default function Diagnostics({
                 </span>
                 <b>{rate(w.throughput)}</b>
                 <small>
-                  {w.known} / {w.turns} 轮用量已知{w.tokens !== null ? ' · 共 ' + n(w.tokens) + ' Token' : ''}
+                  {w.known} / {w.turns} 轮用量已知
+                  {w.tokens !== null && (
+                    <span title={tokenTitle(w.tokens)}> · 共 {tokens(w.tokens)} Token</span>
+                  )}
                 </small>
               </div>
               <div>

@@ -172,9 +172,9 @@ try {
     const tokenDiff = compare
       .getByRole('row')
       .filter({ has: page.getByRole('rowheader', { name: 'Token', exact: true }) })
-    assert.match(await tokenDiff.innerText(), /\+17,166/)
+    assert.match(await tokenDiff.innerText(), /\+17\.17K/)
     await button('交换 A / B').click()
-    assert.match(await tokenDiff.innerText(), /−17,166/)
+    assert.match(await tokenDiff.innerText(), /−17\.17K/)
     await button('打开 A 的 exec_command 证据').click()
     await evidence(/Received: 0\.199/)
     assert.equal(await field('A 选择轮次').inputValue(), 'fix')

@@ -1,3 +1,5 @@
+import { reportTarget } from '../plugins/runlens/skills/runlens-review/scripts/links'
+import { tokens, tokenTitle, exactTokens } from './tokens'
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import * as Tabs from '@radix-ui/react-tabs'
@@ -216,7 +218,7 @@ function Metrics({ turn, now, onUsage }: { turn: Turn; now: number; onUsage: () 
             end != null && turn.start ? span(Math.max(0, end - turn.start)) : '未知',
             turn.status === 'running' ? '截至现在' : '本轮',
           ],
-          [Coins, 'Token 用量', turn.tokens?.toLocaleString('en-US') ?? '未知', ''],
+          [Coins, 'Token 用量', tokens(turn.tokens), ''],
           [Layers, '执行步骤', turn.steps.length, failed ? failed + ' 次失败' : ''],
           [
             FileCode2,
@@ -232,7 +234,12 @@ function Metrics({ turn, now, onUsage }: { turn: Turn; now: number; onUsage: () 
             {label}
           </span>
           {label === 'Token 用量' ? (
-            <button className="usage-button" aria-label="查看本轮 Token 明细" onClick={onUsage}>
+            <button
+              className="usage-button"
+              title={tokenTitle(turn.tokens)}
+              aria-label="查看本轮 Token 明细"
+              onClick={onUsage}
+            >
               <b>{value}</b>
               <Info size={15} />
             </button>
@@ -245,11 +252,12 @@ function Metrics({ turn, now, onUsage }: { turn: Turn; now: number; onUsage: () 
     </div>
   )
 }
+const target = reportTarget(new URLSearchParams(location.search))
 function App() {
   const [id, setId] = useState(''),
     [tid, setTid] = useState(''),
     [q, search] = useState(''),
-    [source, chooseSource] = useState(''),
+    [source, chooseSource] = useState<string>(target && target.agent !== 'all' ? target.agent : ''),
     [project, filter] = useState(''),
     [page, paginate] = useState(0)
   const [rev, refresh] = useState(0),
@@ -259,8 +267,8 @@ function App() {
     [sid, select] = useState(''),
     [info, explain] = useState(false),
     [chat, read] = useState(false)
-  const [analyzing, analyze] = useState(false)
-  const [visited, visit] = useState(false)
+  const [analyzing, analyze] = useState(!!target)
+  const [visited, visit] = useState(!!target)
   const [git, showGit] = useState(false)
   const [editor, editLabels] = useState<'task' | 'library' | null>(null)
   const [usage, showUsage] = useState(false)
@@ -438,6 +446,12 @@ function App() {
     const t = setInterval(() => tick(Date.now()), 1000)
     return () => clearInterval(t)
   }, [turn?.status])
+  if (target && mode !== undefined && (target.mode === 'demo') !== mode)
+    return (
+      <p role="alert" className="blank">
+        服务模式已更改，请重新核对 Runlens 端口。
+      </p>
+    )
   const outsidePage = !analyzing && !!session && data && !data.sessions.some((s) => s.id === id)
   const sidebar = (
     <aside>
@@ -554,7 +568,10 @@ function App() {
             </strong>
             <small>
               <span title={s.project}>
-                {sourceName(s.source)} · {s.project}
+                <b className="source-name" data-source={s.source || 'codex'}>
+                  {sourceName(s.source)}
+                </b>{' '}
+                · {s.project}
               </span>
               {date(s.updated)}
             </small>
@@ -634,8 +651,9 @@ function App() {
           </button>
         </header>
         <div className="content" hidden={!analyzing}>
-          {activity.data ? (
+          {activity.data && mode !== undefined ? (
             <Analysis
+              target={target}
               rows={activity.data.rows}
               open={inspectActivity}
               favorites={stars.favorites}
@@ -683,7 +701,9 @@ function App() {
                     {date(turn.start)}
                   </span>
                   <span className="model" title={turn.model}>
-                    {sourceName(session?.source)}
+                    <b className="source-name" data-source={session?.source || 'codex'}>
+                      {sourceName(session?.source)}
+                    </b>
                     {turn.model && <span> · {turn.model === 'mixed' ? '混合模型' : turn.model}</span>}
                   </span>
                   <button
@@ -922,10 +942,14 @@ function App() {
             ).map(([name, count]) => (
               <div key={name}>
                 <dt>{name}</dt>
-                <dd>{count?.toLocaleString() ?? '未知'}</dd>
+                <dd>
+                  {tokens(count)}
+                  {count != null && count >= 1000 && <small>{exactTokens(count)}</small>}
+                </dd>
               </div>
             ))}
           </dl>
+          <p>K 表示千，M 表示百万，B 表示十亿，T 表示万亿。小字为精确值。</p>
           <p>缓存命中与写入属于输入，推理属于输出。日志未提供可靠记录的字段显示为未知，子代理单独统计。</p>
           {turn.costUsd != null && (
             <p>
@@ -934,13 +958,15 @@ function App() {
           )}
           {turn.measuredOutput != null && turn.outputMs != null && (
             <p>
-              请求记录 · 输出 {turn.measuredOutput.toLocaleString()} Token / {turn.outputMs.toLocaleString()}{' '}
-              ms，包含请求等待。
+              请求记录 · 输出{' '}
+              <span title={tokenTitle(turn.measuredOutput)}>{tokens(turn.measuredOutput)}</span> Token /{' '}
+              {turn.outputMs.toLocaleString()} ms，包含请求等待。
             </p>
           )}
           {turn.inferredOutput != null && turn.inferredMs != null && (
             <p>
-              推断区间 · 输出 {turn.inferredOutput.toLocaleString()} Token /{' '}
+              推断区间 · 输出{' '}
+              <span title={tokenTitle(turn.inferredOutput)}>{tokens(turn.inferredOutput)}</span> Token /{' '}
               {turn.inferredMs.toLocaleString()} ms，从用户输入或工具返回至用量记录估算，可能包含其他等待。
             </p>
           )}

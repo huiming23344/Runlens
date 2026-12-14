@@ -1,3 +1,4 @@
+import { tokens, tokenTitle } from './tokens'
 import { useMemo, useState } from 'react'
 import { ArrowUpRight, ChartNoAxesColumn, ReceiptText, RotateCcw, Wallet } from 'lucide-react'
 import type { AnalysisProps } from './activity'
@@ -392,7 +393,7 @@ function Calculator({ rows, open, demo }: AnalysisProps & { demo: boolean }) {
                   {row.start ? new Date(row.start).toLocaleDateString('zh-CN') : '时间未知'}
                 </small>
               </span>
-              <span>{row.tokens?.toLocaleString('en-US') ?? '未知'} Token</span>
+              <span title={tokenTitle(row.tokens)}>{tokens(row.tokens)} Token</span>
               <span>
                 {reason ? reasons[reason] : dollars(cost)}
                 {source && (

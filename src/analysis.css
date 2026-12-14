@@ -1,5 +1,18 @@
 .an {
   container-type: inline-size;
+  --an-issue: #b91c1c;
+  --an-warning: #92400e;
+  --an-ok: #047857;
+  --an-child: #7e36bd;
+}
+.an [data-source='codex'] {
+  --an-source: var(--source-codex);
+}
+.an [data-source='claude'] {
+  --an-source: var(--source-claude);
+}
+.an .cmp-card[data-source] .cmp-head strong {
+  color: var(--an-source);
 }
 .an-heading,
 .an-select,
@@ -70,6 +83,32 @@
   text-overflow: ellipsis;
   border-radius: inherit;
 }
+.an-select:hover {
+  border-color: #8996ac;
+}
+.an-select:has(option:checked:not([value=''])) {
+  color: #3730a3;
+  border-color: #817adc;
+  background: #ececff;
+  font-weight: 600;
+}
+.an-select:has(option:checked:not([value=''])) svg {
+  color: inherit;
+}
+.an-filters > .an-select:first-child:has(option[value='codex']:checked) {
+  color: var(--source-codex);
+  border-color: currentColor;
+  background: #eff6ff;
+}
+.an-filters > .an-select:first-child:has(option[value='claude']:checked) {
+  color: var(--source-claude);
+  border-color: currentColor;
+  background: #fff4ed;
+}
+.an-select select option {
+  background: white;
+  color: #243047;
+}
 .an-range {
   margin-top: 12px;
   font-size: 13px;
@@ -86,15 +125,21 @@
   margin: 10px 0 18px;
 }
 .an-sections button {
-  padding: 14px 0;
+  padding: 14px min(0.9cqw, 11px);
   color: var(--ink);
   font-weight: 550;
   border-bottom: 2px solid transparent;
 }
-.an-sections [data-state='active'],
 .an-sections button:hover {
   border-color: currentColor;
-  color: var(--accent);
+  color: #3730a3;
+}
+.an-sections button[data-state='active'] {
+  color: #3730a3;
+  background: #e7e8ff;
+  border-color: var(--accent);
+  box-shadow: inset 0 -1px var(--accent);
+  border-radius: 7px 7px 0 0;
 }
 .an-empty {
   padding: 55px 20px;
@@ -175,6 +220,9 @@
   }
   .an-sections button {
     font-size: 13px;
+    padding-inline: 0;
+    justify-content: center;
+    flex: 1;
   }
   .an-sections svg {
     display: none;

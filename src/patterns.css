@@ -78,10 +78,14 @@
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-.pt-root button:hover,
-.pt-root button[aria-pressed='true'] {
+.pt-root button:hover {
   background: #f1f1ff;
   border-color: #cdcbfb;
+}
+.pt-root button[aria-pressed='true'] {
+  color: white;
+  background: var(--accent);
+  border-color: var(--accent);
 }
 .pt-root button.pt-more {
   margin: 10px auto 0;
@@ -113,7 +117,23 @@
   color: #192338;
 }
 .pt-detail {
+  --pt-bar: var(--an-ok);
   border-top: 1px solid var(--border);
+}
+.pt-detail[data-category='command'] {
+  --pt-bar: #3159a9;
+}
+.pt-detail[data-category='web'] {
+  --pt-bar: #067c9d;
+}
+.pt-detail[data-category='mcp'] {
+  --pt-bar: #b45309;
+}
+.pt-detail[data-category='agent'] {
+  --pt-bar: var(--an-child);
+}
+.pt-detail[data-category='other'] {
+  --pt-bar: #526077;
 }
 .pt-detail:last-child:not([open]) {
   margin-bottom: -10px;
@@ -153,14 +173,14 @@
   white-space: normal;
 }
 .pt-head i {
-  height: 4px;
+  height: 6px;
   display: block;
   background: #eff0f7;
   border-radius: 3px;
   margin-top: 7px;
 }
 .pt-head i b {
-  background: #716bea;
+  background: var(--pt-bar);
   height: 100%;
   display: block;
   border-radius: 3px;
@@ -176,7 +196,8 @@
   margin-bottom: 3px;
 }
 .pt-counts .pt-error {
-  color: #ae342e;
+  color: var(--an-issue);
+  font-weight: 700;
 }
 .pt-counts.pt-file {
   grid-template-columns: 1fr 1fr 1.5fr;
@@ -289,13 +310,13 @@
   background: color-mix(in srgb, currentColor 10%, white);
 }
 .pt-icon.pt-edits {
-  color: #0a8b70;
+  color: var(--an-ok);
 }
 .pt-icon.pt-failure {
-  color: #ac4b16;
+  color: var(--an-issue);
 }
 .pt-icon.pt-wait {
-  color: #1677b2;
+  color: var(--an-warning);
 }
 .pt-proofs {
   display: flex;

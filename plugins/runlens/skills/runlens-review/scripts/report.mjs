@@ -1,3 +1,4 @@
+import { markdown } from './markdown.mjs'
 import { get } from 'node:http'
 import { parseArgs } from 'node:util'
 
@@ -36,6 +37,7 @@ function options() {
   const { values } = parseArgs({
     options: {
       local: { type: 'boolean' },
+      markdown: { type: 'boolean' },
       days: { type: 'string', default: 'all' },
       port: { type: 'string', default: '4317' },
       agent: { type: 'string' },
@@ -45,10 +47,16 @@ function options() {
   if (agent !== undefined && !['codex', 'claude', 'all'].includes(agent)) throw Error()
   if (!['all', '1', '7', '30'].includes(days) || !/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535)
     throw Error()
-  return { source: values.local ? 'local' : 'demo', port: Number(port), days, agent }
+  return {
+    source: values.local ? 'local' : 'demo',
+    port: Number(port),
+    days,
+    agent,
+    formatted: values.markdown,
+  }
 }
 
-async function read({ source, port, days, agent }) {
+async function read({ source, port, days, agent, formatted }) {
   const scope = agent ? { agent } : {}
   const request = get({
     hostname: '127.0.0.1',
@@ -86,7 +94,7 @@ async function read({ source, port, days, agent }) {
       current: counters(data.current),
       previous: days === 'all' ? null : counters(data.previous),
     }
-    console.log(JSON.stringify(report))
+    console.log(formatted ? markdown(report, port) : JSON.stringify(report))
   } finally {
     response.destroy()
   }
@@ -101,7 +109,9 @@ let args
 try {
   args = options()
 } catch {
-  fail('用法：node report.mjs [--local] [--agent codex|claude|all] [--days 1|7|30|all] [--port 4317]')
+  fail(
+    '用法：node report.mjs [--markdown] [--local] [--agent codex|claude|all] [--days 1|7|30|all] [--port 4317]',
+  )
 }
 if (args) {
   await read(args).catch((error) => {

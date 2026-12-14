@@ -20,6 +20,8 @@ npm run demo
 
 打开 [本机看板](http://127.0.0.1:4317)。演示只使用虚构数据，不需要 Codex、模型密钥或真实会话。
 
+蓝色圆点表示 Codex，橙色菱形表示 Claude Code。瀑布图中紫色斜纹表示子代理，红色行表示失败。点击「Token 用量」可看每项精确值。看板用 K、M、B、T 分别表示千、百万、十亿、万亿，例如 18,426 显示为 18.43K。计算和 CSV 导出保留原数。
+
 1. 播放购物车修复任务。观察前三条重叠的时间条，点「子代理」查看被委派的边界检查。
 2. 点红色的第 7 步。测试期望计算结果为 0.2，实际得到 0.19999999999999998。
 3. 打开「文件变更」，切换两次 `src/cart.ts` 的补丁。第一次限制抵扣下限，第二次改用整数分计算。
@@ -48,7 +50,9 @@ npm run demo
 
 ## 在 Codex 里问 Runlens
 
-可以[安装可选的 Codex 插件](docs/codex-plugin.md)。在演示运行时，试着问「用 $runlens-review 看看合成演示的 Token 统计完整吗？」。24 轮中有 22 轮记录了用量，已知合计 67,906 Token，另外两轮用量未知。
+可以[安装可选的 Codex 插件](docs/codex-plugin.md)。在演示运行时，试着问「用 $runlens-review 显示合成演示中 Codex 的用量、缺失轮数和看板链接」。
+
+对话里会显示统计简表、来源、时间范围和本机端口。仅看 Codex 时，15 轮中有 13 轮记录了用量，已知合计 46.71K Token。点击[用量概览](http://127.0.0.1:4317/?mode=demo&agent=codex&days=all&view=overview)、[工具与失败](http://127.0.0.1:4317/?mode=demo&agent=codex&days=all&view=tools)或[预算](http://127.0.0.1:4317/?mode=demo&agent=codex&days=all&view=budget)会带上这组筛选条件。链接需在运行演示的电脑上打开。
 
 插件还可比较今天、近 7 天或近 30 天与上一段等长时间。默认查合成演示，明确选择本机数据后默认只统计 Codex。可另外指定 Claude Code 或两者合计。汇总数字会进入 Codex 对话。只想在本机查看时，可以直接使用看板。
 
