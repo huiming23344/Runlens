@@ -1,0 +1,98 @@
+.rl-labels {
+  padding-bottom: 24px;
+  overflow-wrap: anywhere;
+}
+.rl-labels h3 {
+  font-size: 16px;
+  margin: 22px 0 5px;
+}
+.rl-labels small {
+  font-weight: 400;
+  font-size: 12px;
+  color: #59677d;
+  white-space: nowrap;
+}
+.rl-labels p {
+  font-size: 13px;
+  margin: 0 0 14px;
+}
+.rl-labels [role='alert'],
+.rl-labels .rl-confirm {
+  color: #964006;
+}
+.rl-labels [role='status'] {
+  margin-top: 8px;
+  color: #5046b9;
+  font-size: 13px;
+}
+.rl-labels form,
+.rl-actions,
+.rl-label,
+.rl-label label,
+.rl-labels button,
+.rl-confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rl-labels form,
+.rl-confirm {
+  width: 100%;
+}
+.rl-labels button {
+  background: white;
+  color: #38425b;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-height: 38px;
+  padding: 0 11px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.rl-labels .rl-primary,
+.rl-labels .rl-primary:hover {
+  background: #5046d9;
+  color: white;
+}
+.rl-labels input:not([type]) {
+  border: 1px solid #d6dce6;
+  padding: 8px 11px;
+  border-radius: 8px;
+  flex: 1;
+  height: 38px;
+}
+.rl-label {
+  gap: 4px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.rl-label label {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+}
+.rl-label label:has(input) {
+  cursor: pointer;
+}
+.rl-label input[type='checkbox'] {
+  font-size: 16px;
+  width: 17px;
+  height: 17px;
+  flex: none;
+  accent-color: #5046d9;
+}
+.rl-label > button {
+  border: none;
+}
+.rl-labels .rl-confirm {
+  flex-wrap: wrap;
+  background: #fff6ed;
+  font-size: 13px;
+  padding: 10px;
+  border-radius: 8px;
+  margin-top: 12px;
+}
+.rl-actions {
+  flex-wrap: wrap;
+}

@@ -125,6 +125,7 @@ function task(id, prompt, answer, steps, tokens) {
 function session(id, project, title, turns, parentId) {
   return {
     id,
+    source: 'codex',
     project,
     title,
     turns,
@@ -243,3 +244,19 @@ for (const [i, [project, title, review, cmd]] of reviews.entries()) {
     session(child, project, review, [secondary], 'run-' + i),
   )
 }
+
+// Comparable tasks in two clients. No real directories are used by the demo.
+for (const record of sessions) {
+  if (!/^(demo[0-5]|price-1|run-4|review-4)$/.test(record.id)) continue
+  record.source = 'claude'
+  for (const turn of record.turns) {
+    turn.model = 'claude-sonnet-4-5'
+    Object.assign(turn.usage, { cacheWrite: 128, cacheWrite5m: 96, cacheWrite1h: 32 })
+    delete turn.usage.reasoning
+    for (const step of turn.steps) {
+      step.name = { command: 'Bash', file: 'Edit', agent: 'Agent' }[step.category] ?? step.name
+    }
+    if (record.id === 'demo3') turn.costUsd = 0.0072
+  }
+}
+Object.assign(primary, { measuredOutput: 918, outputMs: 20400, inferredOutput: 640, inferredMs: 16500 })

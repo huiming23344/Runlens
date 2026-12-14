@@ -1,8 +1,21 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Activity as Pulse, ArrowUpRight, Bot, CircleCheck, Clock3, List, Pause, Play } from 'lucide-react'
+import { useEffect, useMemo, useState, useRef } from 'react'
+import {
+  Activity as Pulse,
+  ArrowUpRight,
+  Stethoscope,
+  Bot,
+  CircleCheck,
+  Clock3,
+  List,
+  Pause,
+  Play,
+} from 'lucide-react'
 import type { AnalysisProps, Activity } from './activity'
+import type { SourceStatus } from './types'
+import { sourceName } from './sources'
 import { signals, since, type Phase, type Signal } from './monitorData'
 import { span } from './timeline'
+import Diagnostics from './Diagnostics'
 import './monitor.css'
 
 const filters = [
@@ -39,7 +52,7 @@ function MonitorRow({ signal, now, open }: { signal: Signal; now: number; open: 
               子代理 ·{' '}
             </>
           )}
-          {row.project} · {row.model || '模型未知'}
+          {sourceName(row.source)} · {row.project} · {row.model || '模型未知'}
         </span>
       </span>
       <span className="mon-detail">
@@ -62,24 +75,47 @@ function MonitorRow({ signal, now, open }: { signal: Signal; now: number; open: 
   )
 }
 
-export default function Monitor({ rows, open }: AnalysisProps) {
+export default function Monitor({
+  rows,
+  open,
+  sourceStatus,
+}: AnalysisProps & { sourceStatus?: SourceStatus[] }) {
+  const panel = useRef<HTMLElement>(null)
+  const [expanded, expand] = useState(false)
+  const [visible, show] = useState(false)
+  useEffect(() => {
+    const node = panel.current!
+    function check() {
+      show(!document.hidden && !node.closest('[hidden]'))
+    }
+    const observer = new MutationObserver(check)
+    for (let el: HTMLElement | null = node; el; el = el.parentElement) {
+      observer.observe(el, { attributeFilter: ['hidden'] })
+    }
+    check()
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [])
   const [filter, select] = useState<'all' | Phase>('all')
   const [clock, tick] = useState(Date.now)
-  const [snapshot, freeze] = useState<{ rows: Activity[]; time: number }>()
+  const [snapshot, freeze] = useState<{ rows: Activity[]; time: number; sourceStatus?: SourceStatus[] }>()
   const [limit, more] = useState(batch)
   const now = snapshot?.time ?? clock
   const source = snapshot?.rows ?? rows
   useEffect(() => {
-    if (snapshot) return
+    if (snapshot || !visible) return
     tick(Date.now())
     const timer = setInterval(() => tick(Date.now()), 1000)
     return () => clearInterval(timer)
-  }, [snapshot])
+  }, [snapshot, visible])
   const list = useMemo(() => signals(source, now), [source, now])
   const matches = filter === 'all' ? list : list.filter((s) => s.phase === filter)
   const sessions = new Set(matches.map((s) => s.row.sessionId)).size
   return (
-    <section className="mon-card" aria-label="会话动态">
+    <section ref={panel} className="mon-card" aria-label="会话动态">
       <div className="mon-head">
         <div>
           <h3>会话动态</h3>
@@ -90,20 +126,36 @@ export default function Monitor({ rows, open }: AnalysisProps) {
             · {sessions} 个会话，{matches.length} 轮任务
           </div>
         </div>
-        <button className="mon-control" onClick={() => freeze(snapshot ? undefined : { rows, time: clock })}>
-          {snapshot ? (
-            <>
-              <Play size={14} />
-              恢复更新
-            </>
-          ) : (
-            <>
-              <Pause size={14} />
-              暂停更新
-            </>
-          )}
-        </button>
+        <div className="mon-actions">
+          <button className="mon-control" aria-expanded={expanded} onClick={() => expand(!expanded)}>
+            <Stethoscope size={15} />
+            服务诊断
+          </button>
+          <button
+            className="mon-control"
+            onClick={() => freeze(snapshot ? undefined : { rows, time: clock, sourceStatus })}
+          >
+            {snapshot ? (
+              <>
+                <Play size={14} />
+                恢复更新
+              </>
+            ) : (
+              <>
+                <Pause size={14} />
+                暂停更新
+              </>
+            )}
+          </button>
+        </div>
       </div>
+      {expanded && (
+        <Diagnostics
+          paused={!!snapshot}
+          visible={visible}
+          sourceStatus={snapshot ? snapshot.sourceStatus : sourceStatus}
+        />
+      )}
       <div className="mon-filters" role="group" aria-label="按活动状态筛选">
         {filters.map(([value, title, Icon]) => (
           <button

@@ -67,9 +67,17 @@ function summarize(session, turn) {
       }
     }
   }
-  const { input, output, cached, reasoning } = turn.usage ?? {}
+  const { input, output, cached, reasoning, cacheWrite, cacheWrite5m, cacheWrite1h } = turn.usage ?? {}
   return {
     sessionId: session.id,
+    source: session.source ?? 'codex',
+    measuredOutput: turn.measuredOutput,
+    outputMs: turn.outputMs,
+    inferredOutput: turn.inferredOutput,
+    inferredMs: turn.inferredMs,
+    costUsd: turn.costUsd,
+    costPartial: turn.costPartial,
+    tier: turn.tier,
     updated: session.updated,
     turnId: turn.id,
     project: session.project,
@@ -82,7 +90,17 @@ function summarize(session, turn) {
     status: turn.status,
     model: turn.model,
     tokens: turn.tokens,
-    usage: turn.usage ? { input, output, cached, reasoning } : undefined,
+    usage: turn.usage
+      ? {
+          input,
+          output,
+          cached,
+          reasoning,
+          ...(cacheWrite === undefined ? {} : { cacheWrite }),
+          ...(cacheWrite5m === undefined ? {} : { cacheWrite5m }),
+          ...(cacheWrite1h === undefined ? {} : { cacheWrite1h }),
+        }
+      : undefined,
     tools: [...tools.values()],
     files: [...files.values()],
   }

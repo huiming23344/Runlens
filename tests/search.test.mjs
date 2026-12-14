@@ -62,6 +62,13 @@ test('worker search updates on disk changes, respects page offsets and keeps raw
   }
   await waitFor('onlyinoutput %_', 2)
   assert.equal((await query('onlyinoutput', { scope: 'summary' })).total, 0)
+  const standard = await query('demo', { scope: 'summary', offset: '1', limit: '1', source: 'codex' })
+  assert.equal(standard.total, 2)
+  assert.deepEqual(
+    standard.sessions.map((s) => s.id),
+    ['B'],
+  )
+  assert.equal((await query('demo', { scope: 'summary', source: 'claude' })).total, 0)
   const [page, empty] = await Promise.all([query('opaque', { limit: '1', offset: '1' }), query('%%%')])
   assert.equal(page.total, 2)
   assert.equal(page.sessions.length, 1)

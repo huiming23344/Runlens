@@ -1,9 +1,9 @@
 import { activityRows } from './activity.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
-import { open, readFile, readdir, lstat } from 'node:fs/promises'
+import { open, readFile } from 'node:fs/promises'
 import { constants } from 'node:fs'
-import { join } from 'node:path'
+import { inputs, lineParser } from './sources.mjs'
 import { pipeline } from 'node:stream/promises'
 import { createZstdDecompress, gzipSync } from 'node:zlib'
 import { parentPort, workerData } from 'node:worker_threads'
@@ -60,17 +60,6 @@ export function save(db, file, stamp, session, order = session.updated) {
   } catch (error) {
     db.exec('ROLLBACK TO write_session; RELEASE write_session')
     throw error
-  }
-}
-
-async function collect(dir, files) {
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
-    const file = join(dir, entry.name)
-    if (entry.isDirectory()) await collect(file, files)
-    if (!entry.isFile() || !/\.jsonl(?:\.zst)?$/.test(entry.name)) continue
-    const stat = await lstat(file)
-    if (stat.isFile())
-      files.push({ file, stat, stamp: [stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs].join(':') })
   }
 }
 
@@ -163,73 +152,100 @@ async function readChanges({ file, stat }, previous, createParser) {
 
 export function scanner(db, root, createParser, notify) {
   const active = new Map()
-  const remove = db.prepare('DELETE FROM sessions WHERE file=?')
   const pending = new Map()
+  const sources = typeof root === 'string' ? { codex: root } : root
+  const remove = db.prepare('DELETE FROM sessions WHERE file=?')
   return async function scan() {
     const files = []
-    let readable = true
-    try {
-      await collect(root, files)
-    } catch (error) {
-      if (error.code !== 'ENOENT' || error.path !== root) throw error
-      readable = false
+    const stats = new Map()
+    const unavailable = new Set()
+    for (const [source, path] of Object.entries(sources)) {
+      const stat = { source, files: 0, indexed: 0, state: 'loading' }
+      stats.set(source, stat)
+      try {
+        const found = await inputs(source, path)
+        stat.files = found.length
+        for (const item of found) files.push(item)
+      } catch (error) {
+        // Keep a prior successful snapshot on a transient traversal failure.
+        if (error.code !== 'ENOENT' || error.path !== path) unavailable.add(source)
+        stat.state = 'error'
+      }
     }
-    const existing = new Map(
-      db
-        .prepare(
-          'SELECT s.file, CASE WHEN a.file IS NOT NULL THEN s.stamp END AS stamp FROM sessions s LEFT JOIN activity a ON a.file=s.file',
-        )
-        .all()
-        .map((row) => [row.file, row.stamp]),
-    )
-    const paths = new Set(files.map((f) => f.file))
-    let changed = false
-    for (const file of existing.keys()) {
-      if (paths.has(file)) continue
-      remove.run(file)
-      active.delete(file)
-      changed = true
-    }
-    for (const file of pending.keys()) if (!paths.has(file)) pending.delete(file)
+    const status = [...stats.values()]
     const total = files.length
-    notify({ total, changed })
-    // Prioritize active changes during initial indexing, with a fixed budget per pass.
-    const work = files
-      .filter((f) => existing.get(f.file) !== f.stamp && pending.get(f.file) !== f.stamp)
-      .sort(
-        (a, b) =>
-          Number(existing.has(b.file)) - Number(existing.has(a.file)) || b.stat.mtimeMs - a.stat.mtimeMs,
+    const existing = new Map()
+    const keys = new Set(files.map((f) => f.key))
+    let changed = false
+    const rows = db
+      .prepare(
+        `
+      SELECT s.file, CASE WHEN a.file IS NOT NULL THEN s.stamp END AS stamp
+      FROM sessions s LEFT JOIN activity a ON a.file=s.file
+    `,
       )
-    if (work.length || !readable) notify({ total, ready: false })
+      .all()
+    for (const { file, stamp } of rows) {
+      if (unavailable.has(file.startsWith('claude:') ? 'claude' : 'codex')) continue
+      if (keys.has(file)) existing.set(file, stamp)
+      else {
+        remove.run(file)
+        active.delete(file)
+        changed = true
+      }
+    }
+    for (const file of pending.keys()) if (!keys.has(file)) pending.delete(file)
+    const work = []
+    for (const item of files) {
+      const { key, stamp, source } = item
+      if (existing.get(key) === stamp) stats.get(source).indexed++
+      else if (pending.get(key) !== stamp) work.push(item)
+    }
+    work.sort(
+      (a, b) => Number(existing.has(b.key)) - Number(existing.has(a.key)) || b.stat.mtimeMs - a.stat.mtimeMs,
+    )
+    const errors = () => status.some((s) => s.state === 'error')
+    if (work.length || errors()) notify({ total, changed, ready: false })
     const start = Date.now()
     for (const item of work) {
-      const { file, stamp } = item
-      const previous = active.get(file)
-      active.delete(file)
+      const { file, key, stamp, source } = item
+      const previous = active.get(key)
+      active.delete(key)
       try {
-        const next = await readChanges(item, previous, createParser)
+        const next = await readChanges(item, previous, () => lineParser(source, file, createParser))
         const session = next.parser.session
         if (session) {
-          save(db, file, stamp, session)
-          pending.delete(file)
+          session.source = source
+          save(db, key, stamp, session)
+          stats.get(source).indexed++
+          pending.delete(key)
         } else {
-          remove.run(file)
-          pending.set(file, stamp)
+          remove.run(key)
+          pending.set(key, stamp)
         }
-        if (next.tail && (existing.has(file) || active.size < 5)) {
-          active.set(file, next)
+        if (next.tail && (existing.has(key) || active.size < 5)) {
+          active.set(key, next)
           if (active.size > 5) active.delete(active.keys().next().value)
         }
         notify({ total, changed: true })
       } catch {
-        readable = false
+        stats.get(source).state = 'error'
         notify({ total, error: true })
       }
-      if (Date.now() - start > 1200) return 100
+      if (Date.now() - start > 1200) {
+        notify({ total, sourceStatus: status, ready: false })
+        return 100
+      }
     }
-    // A missing session ID or a partial tail need not block valid sessions.
-    // A nonempty directory with no readable session headers is not an empty report.
-    notify({ total, ready: readable && (!total || pending.size < total) })
+    for (const s of status) {
+      if (s.state !== 'error') s.state = !s.files ? 'empty' : s.indexed === s.files ? 'ready' : 'partial'
+    }
+    notify({
+      total,
+      changed,
+      sourceStatus: status,
+      ready: !errors() && status.every((s) => s.indexed === s.files),
+    })
     return 1500
   }
 }
@@ -237,17 +253,18 @@ export function scanner(db, root, createParser, notify) {
 if (parentPort && workerData?.runlens) {
   const { createParser } = await import('./parser.mjs')
   const db = database(workerData.path)
-  const revision = createHash('sha256')
-    .update(await readFile(new URL('./parser.mjs', import.meta.url)))
-    .update(await readFile(new URL('./activity.mjs', import.meta.url)))
-    .digest('hex')
+  const digest = createHash('sha256')
+  for (const name of ['parser', 'activity', 'sources', 'conversations']) {
+    digest.update(await readFile(new URL('./' + name + '.mjs', import.meta.url)))
+  }
+  const revision = digest.digest('hex')
   db.exec('CREATE TABLE IF NOT EXISTS parser_version (revision TEXT)')
   if (db.prepare('SELECT revision FROM parser_version').get()?.revision !== revision) {
     db.exec('BEGIN; UPDATE sessions SET stamp=NULL; DELETE FROM parser_version')
     db.prepare('INSERT INTO parser_version VALUES (?)').run(revision)
     db.exec('COMMIT')
   }
-  const scan = scanner(db, workerData.root, createParser, (message) => parentPort.postMessage(message))
+  const scan = scanner(db, workerData.sources, createParser, (message) => parentPort.postMessage(message))
   async function poll() {
     let delay = 2000
     try {

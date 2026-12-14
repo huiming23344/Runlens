@@ -1,5 +1,13 @@
 import type { Status, Step } from './types'
-export type Usage = { input?: number; output?: number; cached?: number; reasoning?: number }
+export type Usage = {
+  input?: number
+  output?: number
+  cached?: number
+  cacheWrite?: number
+  cacheWrite5m?: number
+  cacheWrite1h?: number
+  reasoning?: number
+}
 export type ToolStat = {
   success: number
   retry?: string
@@ -21,6 +29,7 @@ export type Activity = {
   sessionId: string
   turnId: string
   project: string
+  source?: string
   parentId?: string
   title: string
   prompt: string
@@ -29,6 +38,13 @@ export type Activity = {
   status: Status
   model?: string
   tokens?: number
+  costUsd?: number
+  costPartial?: boolean
+  measuredOutput?: number
+  outputMs?: number
+  inferredOutput?: number
+  inferredMs?: number
+  tier?: string
   usage?: Usage
   tools: ToolStat[]
   files: FileStat[]

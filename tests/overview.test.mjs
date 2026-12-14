@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { intervals } from '../src/overviewData.ts'
+import { intervals, sourceGroups, sourceSummary, tokenFields } from '../src/overviewData.ts'
 
 const row = (start, tokens, errors = 0, parentId) => ({ start, tokens, tools: [{ errors }], parentId })
 const monday = new Date(2026, 5, 15, 0, 0).getTime()
@@ -41,4 +41,60 @@ test('switching activity and failure charts preserves totals and drill-down task
     assert.equal(total(daily), total(hourly))
     if (metric === 'errors') assert.equal(hourly.bins[0].total, 3)
   }
+})
+
+test('source and model drill-down separates providers but retains legacy Codex records', () => {
+  const samples = [
+    { model: 'one', tokens: 10, files: [{ changes: 3 }], tools: [{ errors: 2 }] },
+    { source: 'codex', model: 'two', parentId: 'main', tools: [], files: [] },
+    { source: 'claude', model: 'one', tokens: 20, tools: [], files: [] },
+  ]
+  const groups = sourceGroups(samples)
+  assert.deepEqual(
+    groups.map((group) => group.key),
+    ['codex', 'claude'],
+  )
+  const codex = groups[0]
+  assert.deepEqual(codex.usage, { value: 10, count: 1 })
+  assert.equal(codex.changes, 3)
+  assert.equal(codex.children, 1)
+  assert.equal(codex.failures, 2)
+  assert.deepEqual(
+    sourceGroups(codex.tasks, true).map((group) => group.tasks),
+    [[samples[0]], [samples[1]]],
+  )
+  assert.equal(groups[1].usage.value, 20)
+})
+test('output rate is weighted by measured request duration and skips unusable observations', () => {
+  const samples = [
+    { measuredOutput: 100, outputMs: 500 },
+    { measuredOutput: 400, outputMs: 4500 },
+    { measuredOutput: 99, outputMs: 0 },
+    { measuredOutput: -1, outputMs: 2000 },
+    { outputMs: 500 },
+    { measuredOutput: 600 },
+  ].map((row) => ({ ...row, tools: [], files: [] }))
+  assert.equal(sourceSummary(samples).measured, 2)
+  assert.equal(sourceSummary(samples).rate, 100)
+  assert.equal(sourceSummary(samples.slice(2)).rate, undefined)
+  assert.equal(sourceSummary([{ measuredOutput: 0, outputMs: 500, tools: [], files: [] }]).rate, 0)
+})
+
+test('cache reads and writes remain input subsets with independent coverage', () => {
+  const samples = [
+    { source: 'codex', usage: { input: 100, cached: 40, output: 20, reasoning: 5 } },
+    { source: 'claude', usage: { input: 150, cached: 20, cacheWrite: 30, output: 40 } },
+  ]
+  const fields = tokenFields(samples)
+  assert.deepEqual(
+    fields.map(({ key, count, value }) => [key, count, value]),
+    [
+      ['input', 2, 250],
+      ['cached', 2, 60],
+      ['cacheWrite', 1, 30],
+      ['output', 2, 60],
+      ['reasoning', 1, 5],
+    ],
+  )
+  assert.equal(tokenFields(samples.slice(0, 1)).find((f) => f.key === 'cacheWrite').value, undefined)
 })

@@ -81,3 +81,68 @@ export function intervals(rows: Activity[], metric: Metric, heat = false) {
   })
   return { bins, step, missing: rows.length - dated.length }
 }
+
+// Keep the numerator and denominator on the same measured requests.
+// A zero output is valid, but a request of unknown or zero length has no usable interval.
+export function sourceSummary(tasks: Activity[]) {
+  let output = 0,
+    ms = 0,
+    measured = 0,
+    failures = 0,
+    changes = 0,
+    children = 0
+  for (const task of tasks) {
+    const { measuredOutput, outputMs } = task
+    if (
+      measuredOutput !== undefined &&
+      Number.isFinite(measuredOutput) &&
+      measuredOutput >= 0 &&
+      outputMs !== undefined &&
+      Number.isFinite(outputMs) &&
+      outputMs > 0
+    ) {
+      output += measuredOutput
+      ms += outputMs
+      measured++
+    }
+    failures += errors(task)
+    if (task.parentId) children++
+    for (const file of task.files) changes += file.changes
+  }
+  return {
+    tasks,
+    failures,
+    children,
+    changes,
+    usage: sum(tasks, (row) => row.tokens),
+    measured,
+    output,
+    ms,
+    rate: ms > 0 ? (output * 1000) / ms : undefined,
+  }
+}
+
+export function sourceGroups(rows: Activity[], byModel = false) {
+  const groups = new Map<string, Activity[]>()
+  for (const row of rows) {
+    const key = byModel ? row.model || '未知模型' : row.source || 'codex'
+    const current = groups.get(key)
+    if (current) current.push(row)
+    else groups.set(key, [row])
+  }
+  return [...groups]
+    .map(([key, tasks]) => ({ key, ...sourceSummary(tasks) }))
+    .sort((a, b) => b.tasks.length - a.tasks.length || a.key.localeCompare(b.key))
+}
+
+export function tokenFields(rows: Activity[]) {
+  return (
+    [
+      ['input', '输入'],
+      ['cached', '缓存读取'],
+      ['cacheWrite', '缓存写入'],
+      ['output', '输出'],
+      ['reasoning', '推理'],
+    ] as const
+  ).map(([key, label]) => ({ key, label, ...sum(rows, (row) => row.usage?.[key]) }))
+}

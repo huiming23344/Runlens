@@ -17,8 +17,12 @@ import {
   Layers,
   BookOpen,
   Radio,
+  Tags,
 } from 'lucide-react'
 import type { AnalysisProps } from './activity'
+import { sourceName } from './sources'
+import type { SourceStatus } from './types'
+import type { useLabels } from './Labels'
 import { initial, filterActivity } from './filters'
 import { favoriteKey } from './favorites'
 import Overview from './Overview'
@@ -46,7 +50,16 @@ export default function Analysis({
   open,
   favorites,
   demo,
-}: AnalysisProps & { favorites: string[]; demo: boolean }) {
+  library,
+  manageLabels,
+  sourceStatus,
+}: AnalysisProps & {
+  favorites: string[]
+  demo: boolean
+  library: ReturnType<typeof useLabels>
+  manageLabels: () => void
+  sourceStatus?: SourceStatus[]
+}) {
   const [presets, manage] = useState(false)
   const [today, setDay] = useState(() => new Date().toDateString())
   React.useEffect(() => {
@@ -64,16 +77,18 @@ export default function Analysis({
       .map(([id, name]) => [id, names.get(name)! > 1 ? name + ' · ' + id.slice(0, 6) : name])
       .sort((a, b) => a[1].localeCompare(b[1]))
   }, [all])
+  const sources = useMemo(() => Array.from(new Set(all.map((row) => row.source || 'codex'))).sort(), [all])
   const models = useMemo(() => Array.from(new Set(all.map((row) => row.model || '未知模型'))).sort(), [all])
   const rows = useMemo(() => {
-    if (filters.condition !== 'starred') return filterActivity(all, filters, Date.now())
+    if (filters.condition !== 'starred') return filterActivity(all, filters, Date.now(), library.ids)
     const saved = new Set(favorites)
     return filterActivity(
       all.filter((r) => saved.has(favoriteKey(r.sessionId, r.turnId))),
       { ...filters, condition: '' },
       Date.now(),
+      library.ids,
     )
-  }, [all, filters, favorites, today])
+  }, [all, filters, favorites, today, library])
   function select(name: keyof typeof initial, title: string, Icon: typeof Bot, children: React.ReactNode) {
     return (
       <label className="an-select">
@@ -123,6 +138,22 @@ export default function Analysis({
         </div>
       </div>
       <div className="an-filters">
+        {select(
+          'source',
+          '分析来源',
+          Layers,
+          <>
+            <option value="">全部来源</option>
+            {filters.source && !sources.includes(filters.source) && (
+              <option value={filters.source}>{sourceName(filters.source)}（暂无记录）</option>
+            )}
+            {sources.map((source) => (
+              <option key={source} value={source}>
+                {sourceName(source)}
+              </option>
+            ))}
+          </>,
+        )}
         {select(
           'project',
           '分析项目',
@@ -194,6 +225,27 @@ export default function Analysis({
             <option value="unknown">状态未知</option>
           </>,
         )}
+        <div className="an-tags">
+          {select(
+            'label',
+            '分析标签',
+            Tags,
+            <>
+              <option value="">全部标签</option>
+              {filters.label && !library.items.some((item) => item.id === filters.label) && (
+                <option value={filters.label}>标签已删除</option>
+              )}
+              {library.items.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </>,
+          )}
+          <button aria-label="管理标签库" title="管理标签库" onClick={manageLabels}>
+            <Tags size={16} />
+          </button>
+        </div>
       </div>
       {filters.period === 'custom' && (
         <div className="an-range">
@@ -237,7 +289,7 @@ export default function Analysis({
         </Tabs.List>
         <Tabs.Content value={section}>
           {section === 'monitor' ? (
-            <Monitor key={JSON.stringify(filters)} {...props} />
+            <Monitor key={JSON.stringify(filters)} {...props} sourceStatus={sourceStatus} />
           ) : !rows.length ? (
             <div className="an-empty">
               <ListFilter size={24} />
@@ -261,7 +313,7 @@ export default function Analysis({
           ) : section === 'compare' ? (
             <Compare {...props} />
           ) : section === 'budget' ? (
-            <Budget {...props} />
+            <Budget {...props} demo={demo} />
           ) : (
             <Patterns view={section} key={section} {...props} />
           )}

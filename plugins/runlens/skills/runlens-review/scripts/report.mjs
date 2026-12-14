@@ -38,19 +38,22 @@ function options() {
       local: { type: 'boolean' },
       days: { type: 'string', default: 'all' },
       port: { type: 'string', default: '4317' },
+      agent: { type: 'string' },
     },
   })
-  const { days, port } = values
+  const { days, port, agent } = values
+  if (agent !== undefined && !['codex', 'claude', 'all'].includes(agent)) throw Error()
   if (!['all', '1', '7', '30'].includes(days) || !/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535)
     throw Error()
-  return { source: values.local ? 'local' : 'demo', port: Number(port), days }
+  return { source: values.local ? 'local' : 'demo', port: Number(port), days, agent }
 }
 
-async function read({ source, port, days }) {
+async function read({ source, port, days, agent }) {
+  const scope = agent ? { agent } : {}
   const request = get({
     hostname: '127.0.0.1',
     port,
-    path: '/api/summary?' + new URLSearchParams({ source, days }),
+    path: '/api/summary?' + new URLSearchParams({ source, days, ...scope }),
     agent: false,
     signal: AbortSignal.timeout(5000),
   })
@@ -60,6 +63,7 @@ async function read({ source, port, days }) {
   })
   try {
     if (response.statusCode === 409) return fail('服务模式不符，请核对所选数据源和端口。')
+    if (response.statusCode === 422) return fail('未启用该来源，请检查本机 Runlens 的启动选项。')
     if (response.statusCode === 503) return fail('索引尚未就绪或读取失败，请在看板检查后重试。')
     if (response.statusCode !== 200 || !/^application\/json(?:;|$)/i.test(response.headers['content-type']))
       throw Error()
@@ -71,11 +75,13 @@ async function read({ source, port, days }) {
       chunks.push(chunk)
     }
     const data = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-    if (data.source !== source || data.days !== days || !count(data.undated)) throw Error()
+    if (data.source !== source || data.days !== days || data.agent !== agent || !count(data.undated))
+      throw Error()
     if (days === 'all' && data.previous !== null) throw Error()
     const report = {
       source,
       days,
+      ...scope,
       undated: data.undated,
       current: counters(data.current),
       previous: days === 'all' ? null : counters(data.previous),
@@ -95,7 +101,7 @@ let args
 try {
   args = options()
 } catch {
-  fail('用法：node report.mjs [--local] [--days 1|7|30|all] [--port 4317]')
+  fail('用法：node report.mjs [--local] [--agent codex|claude|all] [--days 1|7|30|all] [--port 4317]')
 }
 if (args) {
   await read(args).catch((error) => {

@@ -27,8 +27,13 @@ import {
   CalendarDays,
   CheckCircle2,
   Info,
+  GitCommitHorizontal,
+  Tags,
 } from 'lucide-react'
-import type { Summary, Session, Turn, Step } from './types'
+import Labels, { useLabels } from './Labels'
+import { sourceName } from './sources'
+import GitEvidence from './GitEvidence'
+import type { SourceStatus, Summary, Session, Turn, Step } from './types'
 import Waterfall from './Waterfall'
 import Insights from './Insights'
 import { histories } from './insightData'
@@ -41,6 +46,8 @@ import './main.css'
 type List = {
   sessions: Summary[]
   projects: string[]
+  sources?: string[]
+  sourceStatus?: SourceStatus[]
   total: number
   indexed: number
   files: number
@@ -242,6 +249,7 @@ function App() {
   const [id, setId] = useState(''),
     [tid, setTid] = useState(''),
     [q, search] = useState(''),
+    [source, chooseSource] = useState(''),
     [project, filter] = useState(''),
     [page, paginate] = useState(0)
   const [rev, refresh] = useState(0),
@@ -253,6 +261,8 @@ function App() {
     [chat, read] = useState(false)
   const [analyzing, analyze] = useState(false)
   const [visited, visit] = useState(false)
+  const [git, showGit] = useState(false)
+  const [editor, editLabels] = useState<'task' | 'library' | null>(null)
   const [usage, showUsage] = useState(false)
   const scroll = useRef(0)
   const origin = useRef<HTMLElement | null>(null)
@@ -277,6 +287,7 @@ function App() {
     '/api/sessions?' +
       new URLSearchParams({
         q,
+        source,
         project,
         scope: body && q.trim() ? 'body' : 'summary',
         limit: '60',
@@ -285,11 +296,15 @@ function App() {
     rev,
   )
   const data = list.data
-  const [demo, setDemo] = useState(false)
+  const [mode, setDemo] = useState<boolean>()
+  const demo = mode ?? true
   useEffect(() => {
     if (data) setDemo(data.demo)
   }, [data])
   const stars = useFavorites(demo)
+  const library = useLabels(demo)
+  const sources = new Set(data?.sources ?? data?.sessions.map((s) => s.source || 'codex'))
+  if (source) sources.add(source)
   const children = useData<List>(
     id ? '/api/sessions?limit=500&parent=' + encodeURIComponent(id) : '',
     rev,
@@ -320,6 +335,8 @@ function App() {
     return found
   }, [turns, match, bodyMatch])
   const turn = turns.find((t) => t.id === tid) ?? turns.findLast((t) => hits.has(t.id)) ?? turns.at(-1)
+  const labelIds = turn ? library.ids(id, turn.id) : []
+  const labelNames = library.items.filter((item) => labelIds.includes(item.id)).map((item) => item.name)
   const currentKey = favoriteKey(id, turn?.id ?? '')
   const stale = turn?.status === 'running' && session && Date.now() - session.updated > 1800000
   const displayTurn = React.useMemo(
@@ -345,6 +362,8 @@ function App() {
     read(false)
     tree(false)
     showUsage(false)
+    showGit(false)
+    editLabels(null)
   }
   const inspectActivity: OpenActivity = (row, stepId, view) => {
     scroll.current = window.scrollY
@@ -419,6 +438,7 @@ function App() {
     const t = setInterval(() => tick(Date.now()), 1000)
     return () => clearInterval(t)
   }, [turn?.status])
+  const outsidePage = !analyzing && !!session && data && !data.sessions.some((s) => s.id === id)
   const sidebar = (
     <aside>
       <div className="brand">
@@ -427,6 +447,21 @@ function App() {
         <button onClick={() => toggle(false)} aria-label="收起侧栏">
           <PanelLeft size={17} />
         </button>
+      </div>
+      <div className="scope-heading">
+        仅筛选会话列表
+        {(q || source || project) && (
+          <button
+            onClick={() => {
+              search('')
+              chooseSource('')
+              filter('')
+              paginate(0)
+            }}
+          >
+            清空条件
+          </button>
+        )}
       </div>
       <label className="field">
         <Search size={17} />
@@ -453,6 +488,25 @@ function App() {
         ) : (
           <kbd>⌘ K</kbd>
         )}
+      </label>
+      <label className="field">
+        <Layers size={16} />
+        <select
+          aria-label="会话来源"
+          value={source}
+          onChange={(e) => {
+            chooseSource(e.target.value)
+            paginate(0)
+          }}
+        >
+          <option value="">全部来源</option>
+          {[...sources].map((key) => (
+            <option key={key} value={key}>
+              {sourceName(key)}
+            </option>
+          ))}
+        </select>
+        <ChevronsUpDown size={15} />
       </label>
       <label className="field">
         <Folder size={16} />
@@ -485,6 +539,12 @@ function App() {
       <div className="caption">
         会话记录 <span>{data?.total}</span>
       </div>
+      {outsidePage && (
+        <p className="list-notice" role="status">
+          <Info size={14} />
+          当前回放不在本页会话中
+        </p>
+      )}
       <nav>
         {data?.sessions.map((s) => (
           <button key={s.id} aria-current={!analyzing && id === s.id} onClick={() => go(s.id, q)}>
@@ -493,7 +553,9 @@ function App() {
               <span>{s.turnCount === 0 ? '暂无任务 · ' + s.title : s.title || '未命名会话'}</span>
             </strong>
             <small>
-              <span>{s.project}</span>
+              <span title={s.project}>
+                {sourceName(s.source)} · {s.project}
+              </span>
               {date(s.updated)}
             </small>
           </button>
@@ -548,7 +610,7 @@ function App() {
               <ChartNoAxesGantt size={16} />
               任务回放
             </button>
-            <button aria-pressed={analyzing} onClick={() => changeScreen(true)}>
+            <button disabled={mode === undefined} aria-pressed={analyzing} onClick={() => changeScreen(true)}>
               <ChartColumn size={16} />
               多维分析
             </button>
@@ -578,6 +640,9 @@ function App() {
               open={inspectActivity}
               favorites={stars.favorites}
               demo={demo}
+              library={library}
+              manageLabels={() => editLabels('library')}
+              sourceStatus={data?.sourceStatus}
             />
           ) : activity.error ? (
             <div className="blank">
@@ -613,9 +678,26 @@ function App() {
                     {displayTurn!.status === 'success' ? <CheckCircle2 size={14} /> : <Activity size={14} />}
                     {stale ? '久未更新' : status[turn.status]}
                   </span>
-                  <CalendarDays size={14} />
-                  {date(turn.start)}
-                  {turn.model && <span className="model">{turn.model}</span>}
+                  <span className="replay-date">
+                    <CalendarDays size={14} />
+                    {date(turn.start)}
+                  </span>
+                  <span className="model" title={turn.model}>
+                    {sourceName(session?.source)}
+                    {turn.model && <span> · {turn.model === 'mixed' ? '混合模型' : turn.model}</span>}
+                  </span>
+                  <button
+                    className="task-tags"
+                    title={labelNames.join('、') || '管理任务标签'}
+                    aria-label="管理任务标签"
+                    onClick={() => {
+                      setTid(turn.id)
+                      editLabels('task')
+                    }}
+                  >
+                    <Tags size={16} />
+                    {labelNames.length > 0 && <span>{labelNames.join('、')}</span>}
+                  </button>
                   <button
                     className="star"
                     title="可在多维分析筛选收藏任务"
@@ -695,6 +777,16 @@ function App() {
                 <div className="heading">
                   <h1>{short(turn.prompt) || '未记录任务描述'}</h1>
                   <div className="actions">
+                    <button
+                      className="outline"
+                      onClick={() => {
+                        setTid(turn.id)
+                        showGit(true)
+                      }}
+                    >
+                      <GitCommitHorizontal size={16} />
+                      Git 证据
+                    </button>
                     {!!children?.total && (
                       <button className="outline" onClick={() => tree(true)}>
                         <Bot size={16} />
@@ -783,15 +875,47 @@ function App() {
           <Evidence step={step} go={goChild} select={select} />
         </Sheet>
       )}
+      {git && turn && session && (
+        <Sheet title="Git 证据" close={close}>
+          <GitEvidence
+            session={session}
+            turn={turn}
+            inspect={(stepId) => {
+              showGit(false)
+              inspect(stepId)
+            }}
+          />
+        </Sheet>
+      )}
+      {editor && (
+        <Sheet title={editor === 'task' ? '管理任务标签' : '标签库'} close={close}>
+          <Labels
+            library={library}
+            sessionId={editor === 'task' ? session?.id : undefined}
+            turnId={editor === 'task' ? turn?.id : undefined}
+          />
+        </Sheet>
+      )}
       {usage && turn && (
         <Sheet title="本轮 Token 明细" close={close}>
-          <h2>{turn.model || '未知模型'}</h2>
+          <h2>{turn.model === 'mixed' ? '混合模型' : turn.model || '未知模型'}</h2>
+          <p>
+            {sourceName(session?.source)} · {date(turn.start)}
+            {turn.tier && ' · 服务档位 ' + turn.tier}
+          </p>
           <dl className="usage-list">
             {(
               [
                 ['总用量', turn.tokens],
                 ['输入', turn.usage?.input],
                 ['其中缓存命中', turn.usage?.cached],
+                ['其中缓存写入', turn.usage?.cacheWrite],
+                ...(turn.usage?.cacheWrite5m != null || turn.usage?.cacheWrite1h != null
+                  ? ([
+                      ['写入 · 5 分钟', turn.usage?.cacheWrite5m],
+                      ['写入 · 1 小时', turn.usage?.cacheWrite1h],
+                    ] as const)
+                  : []),
                 ['输出', turn.usage?.output],
                 ['其中推理', turn.usage?.reasoning],
               ] as const
@@ -802,7 +926,24 @@ function App() {
               </div>
             ))}
           </dl>
-          <p>缓存命中属于输入，推理属于输出。日志未提供可靠记录的字段显示为未知，子代理单独统计。</p>
+          <p>缓存命中与写入属于输入，推理属于输出。日志未提供可靠记录的字段显示为未知，子代理单独统计。</p>
+          {turn.costUsd != null && (
+            <p>
+              日志费用{turn.costPartial ? '（仅部分记录）' : ''} · ${turn.costUsd}
+            </p>
+          )}
+          {turn.measuredOutput != null && turn.outputMs != null && (
+            <p>
+              请求记录 · 输出 {turn.measuredOutput.toLocaleString()} Token / {turn.outputMs.toLocaleString()}{' '}
+              ms，包含请求等待。
+            </p>
+          )}
+          {turn.inferredOutput != null && turn.inferredMs != null && (
+            <p>
+              推断区间 · 输出 {turn.inferredOutput.toLocaleString()} Token /{' '}
+              {turn.inferredMs.toLocaleString()} ms，从用户输入或工具返回至用量记录估算，可能包含其他等待。
+            </p>
+          )}
         </Sheet>
       )}
       {chat && turn && (
@@ -831,7 +972,7 @@ function App() {
           <p>
             {demo
               ? '这里的任务、文件和参数全部虚构。使用 npm start 可查看本机记录。'
-              : '默认读取 ~/.codex/sessions，缓存包含会话内容，保存在 ~/.cache/runlens。请勿公开缓存、截图或转发端口。'}
+              : '默认读取 ~/.codex/sessions，其他来源与 Git 仓库需手动配置。索引缓存包含会话内容，默认保存在 ~/.cache/runlens。请勿公开缓存、截图或转发端口。'}
           </p>
           <p>
             已索引 {data?.indexed}{' '}
@@ -852,6 +993,10 @@ function App() {
           >
             清空收藏（{stars.favorites.length}）
           </button>
+          <h3>标签与定价</h3>
+          <p>
+            标签、筛选方案和手动费率保存在本机浏览器，演示和真实模式分开。标签和费率可手动导出，请先检查名称是否含敏感内容。
+          </p>
           <h3>如何阅读</h3>
           <p>
             从左到右看时间。点选步骤查看参数和结果，切换到学习复盘追溯建议。超过 30

@@ -88,7 +88,7 @@ nav small,
   font-weight: 740;
   font-size: 22px;
   letter-spacing: -0.8px;
-  padding: 22px 7px 28px;
+  padding: 22px 7px 19px;
 }
 .brand button,
 .live,
@@ -501,7 +501,7 @@ body:has(dialog[open]) {
     gap: 5px;
   }
   .tabs svg,
-  .model {
+  .model span {
     display: none;
   }
   .meta {
@@ -710,4 +710,96 @@ body:has(dialog[open]) {
   display: flex;
   align-items: center;
   flex-shrink: 0;
+}
+
+.task-tags {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  border-radius: 6px;
+  padding: 0 5px;
+  min-width: 26px;
+}
+.task-tags:hover {
+  background: #eceffa;
+}
+.task-tags:has(span) {
+  color: var(--accent);
+  background: #eeedff;
+}
+.task-tags span {
+  max-width: 12vw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.actions {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+@media (max-width: 640px) {
+  .actions {
+    gap: 6px;
+  }
+  .actions .outline {
+    padding: 0 8px;
+    gap: 5px;
+  }
+  .task-tags span {
+    display: none;
+  }
+  .meta {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 375px) {
+  .badge {
+    margin-right: 0;
+  }
+}
+
+.scope-heading,
+.list-notice,
+.replay-date {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.scope-heading,
+.list-notice {
+  font-size: 12px;
+  color: var(--ink);
+  margin: 0 6px 10px;
+}
+.scope-heading button {
+  color: var(--accent);
+  margin-left: auto;
+}
+.list-notice {
+  border-radius: 6px;
+  background: #f5f6fd;
+  padding: 8px;
+}
+.replay-date {
+  white-space: nowrap;
+}
+@media (max-width: 550px) {
+  .replay-date {
+    display: none;
+  }
+  .model {
+    padding-left: 0;
+    border: 0;
+    margin-left: 0;
+  }
+}
+@media (max-height: 520px) {
+  .layout > aside {
+    overflow-y: auto;
+  }
+  .layout > aside > nav {
+    flex-basis: 130px;
+    min-height: 130px;
+  }
 }

@@ -238,6 +238,146 @@ function tokenTracker(warn) {
   return record
 }
 
+// Request measurements and transcript boundaries have different meanings.
+// Neither reading a task duration nor subtracting tool durations can recover
+// model generation time. Only request-scoped facts contribute to outputMs.
+function responseMetrics() {
+  const states = new WeakMap()
+  const pending = new Map()
+  const tierOf = (value) =>
+    typeof value === 'string' && /^[a-z0-9_-]{1,48}$/i.test(value) ? value : undefined
+  const mergeTier = (a, b) => (a && b && a !== b ? 'mixed' : a || b)
+  let sessionTier, nextTier
+  function publish(turn, state, row, sign) {
+    if (validCount(row.output) && (row.ms || row.interval)) {
+      const [tokens, time] = row.ms ? ['measuredOutput', 'outputMs'] : ['inferredOutput', 'inferredMs']
+      turn[tokens] = (turn[tokens] ?? 0) + sign * row.output
+      turn[time] = (turn[time] ?? 0) + sign * (row.ms ?? row.interval)
+      if (!turn[time]) {
+        delete turn[tokens]
+        delete turn[time]
+      }
+    }
+    if (row.cost != null) {
+      turn.costUsd = (turn.costUsd ?? 0) + sign * row.cost
+      state.priced += sign
+    }
+  }
+  return (turn, log) => {
+    const p = log.payload ?? {}
+    if (p.guardian) return
+    const tier = tierOf(p.service_tier ?? p.usage_metadata?.service_tier ?? p.usage?.service_tier)
+    if (log.type === 'session_meta') {
+      sessionTier = tier
+      return
+    }
+    if (!turn) {
+      if (tier && log.type === 'turn_context') {
+        if (p.turn_id) pending.set(p.turn_id, tier)
+        else nextTier = tier
+      }
+      return
+    }
+    if (!states.has(turn)) {
+      const context = pending.get(turn.id) ?? nextTier
+      pending.delete(turn.id)
+      nextTier = undefined
+      states.set(turn, { rows: new Map(), starts: new Map(), priced: 0, tier: context })
+    }
+    const state = states.get(turn)
+    state.tier = mergeTier(state.tier, tier)
+    if (state.tier || sessionTier) turn.tier = state.tier || sessionTier
+    const at = stamp(log.timestamp ?? p.timestamp)
+    const type = log.type === 'event_msg' ? (p.item?.type ?? p.type) : log.type
+    const rawId = p.response_id ?? p.request_id
+    const id = typeof rawId === 'string' && rawId.length ? rawId : undefined
+    if (['task_complete', 'task_failed', 'turn_aborted'].includes(type)) {
+      state.boundary = undefined
+      state.starts.clear()
+      return
+    }
+    if (['request_started', 'response_started', 'raw_response_started'].includes(type) && id && at) {
+      state.starts.set(id, p.started_at_ms ?? at)
+      return
+    }
+    const item = log.type === 'response_item'
+    const input =
+      type === 'user_message' ||
+      type === 'UserMessage' ||
+      (item && ((p.type === 'message' && p.role === 'user') || /_call_output$/.test(p.type)))
+    if (input) {
+      state.boundary = at && turn.status === 'running' ? { start: at } : undefined
+      return
+    }
+    if (
+      state.boundary &&
+      at >= state.boundary.start &&
+      (['AgentMessage', 'agent_message', 'agent_reasoning', 'Reasoning'].includes(type) ||
+        (item &&
+          ((p.type === 'message' && p.role === 'assistant') ||
+            p.type === 'reasoning' ||
+            /_call$/.test(p.type))))
+    )
+      state.boundary.content = at
+    const legacy = type === 'token_count' && p.info
+    const modern = type === 'token_usage_record'
+    const completion = ['raw_response_completed', 'response_completed', 'request_completed'].includes(type)
+    if (!legacy && !modern && !completion) return
+    if (completion && !id) return
+    const usage = legacy ? p.info.last_token_usage : (p.usage ?? p.token_usage)
+    const output = usage?.output_tokens
+    const cumulative = legacy && p.info.total_token_usage?.total_tokens
+    if (legacy) {
+      if (state.modern || (validCount(cumulative) && state.cumulative === cumulative)) return
+      state.cumulative = cumulative
+    }
+    if (modern) state.modern = true
+    if (!usage && !(completion && id)) {
+      state.boundary = undefined
+      return
+    }
+    // A legacy counter can precede the matching structured record. Reuse
+    // that observation, including its boundary, instead of charging twice.
+    let row = id && state.rows.get(id)
+    if (!row && !legacy && !state.boundary && state.lastLegacy && state.lastLegacy.output === output) {
+      row = state.lastLegacy
+      state.rows.delete(row.id)
+      row.id = id ?? row.id
+      state.rows.set(row.id, row)
+    }
+    if (!legacy) state.lastLegacy = undefined
+    if (!row) {
+      row = { id: id ?? Symbol() }
+      state.rows.set(row.id, row)
+      const boundary = state.boundary
+      const elapsed = boundary && at - boundary.start
+      if (boundary?.content && at >= boundary.content && elapsed > 0 && elapsed <= 900000)
+        row.interval = elapsed
+      state.boundary = undefined
+    } else publish(turn, state, row, -1)
+    if (legacy) state.lastLegacy = row
+    if (validCount(output) && (usage.total_tokens == null || tokenCounts(usage)?.output === output))
+      row.output ??= output
+    if (!legacy) {
+      const start = p.started_at_ms ?? p.request_started_at_ms ?? state.starts.get(id)
+      const stop = p.completed_at_ms ?? (completion ? at : undefined)
+      const ms =
+        p.request_duration_ms ??
+        p.usage_metadata?.request_duration_ms ??
+        p.duration_ms ??
+        (validCount(start) && validCount(stop) ? stop - start : undefined)
+      if (Number.isFinite(ms) && ms > 0 && ms <= 900000) row.ms ??= ms
+      if (id && (completion || row.ms)) state.starts.delete(id)
+    }
+    // Never treat a session total, pricing table or credit balance as a charge.
+    const cost = usage?.cost_usd ?? (!legacy ? (p.cost_usd ?? p.usage_metadata?.cost_usd) : undefined)
+    if (Number.isFinite(cost) && cost >= 0 && (id || validCount(cumulative))) row.cost ??= cost
+    publish(turn, state, row, 1)
+    if (state.priced && state.priced < state.rows.size) turn.costPartial = true
+    else delete turn.costPartial
+  }
+}
+
 export function createParser() {
   let session = null,
     cwd,
@@ -259,6 +399,7 @@ export function createParser() {
     if (!list.includes(message)) list.push(message)
   }
   const trackTokens = tokenTracker(warn)
+  const metrics = responseMetrics()
   function begin(id, start = now, isExplicit = false) {
     if (turn && turn.id === id) {
       explicit ||= isExplicit
@@ -487,6 +628,7 @@ export function createParser() {
       if (session || !p.id || typeof p.id !== 'string') return
       cwd = typeof p.cwd === 'string' ? p.cwd : undefined
       defaultModel = modelName(p.model)
+      metrics(null, log)
       agentPath = p.agent_path
       const parentId = p.parent_thread_id ?? p.source?.subagent?.thread_spawn?.parent_thread_id
       // Forked histories can include an entire parent transcript (even its metadata).
@@ -508,6 +650,7 @@ export function createParser() {
     now ||= session.updated
     session.updated = Math.max(now, session.updated)
     if (log.type === 'turn_context') {
+      metrics(p.turn_id ? turnsById.get(p.turn_id) : turn?.status === 'running' ? turn : undefined, log)
       const contextModel = modelName(p.model)
       if (contextModel) {
         model = contextModel
@@ -524,6 +667,7 @@ export function createParser() {
     const type = item?.type ?? p.type
     if (event && type === 'task_started') {
       begin(p.turn_id, p.started_at_ms ?? (stamp(p.started_at) || now), true)
+      metrics(turn, log)
       return
     }
     const assignment =
@@ -546,6 +690,7 @@ export function createParser() {
         return
       if (!turn || turn.status !== 'running' || (turn.prompt && turn.prompt !== text && !explicit))
         begin(p.turn_id)
+      metrics(turn, log)
       if (!turn.prompt) {
         turn.prompt = text
         if (session.turns.length === 1) session.title = compact(text)
@@ -555,8 +700,10 @@ export function createParser() {
     }
     if (!turn && (item || (response && /^(?:function_call|custom_tool_call|web_search_call)$/.test(type))))
       begin(p.turn_id)
+    const owner = p.turn_id ? (turnsById.get(p.turn_id) ?? (explicit ? undefined : turn)) : turn
+    if (owner) metrics(owner, log)
     if (structured || legacy) {
-      const target = p.turn_id ? (turnsById.get(p.turn_id) ?? (explicit ? undefined : turn)) : turn
+      const target = owner
       if (structured && usingDefaultModel.has(target) && modelName(p.model)) {
         target.model = modelName(p.model)
         usingDefaultModel.delete(target)

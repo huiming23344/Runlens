@@ -1,6 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sessionGroups, searchGroup, summarize, changesBetween, difference } from '../src/compareData.ts'
+import {
+  channelPair,
+  sessionGroups,
+  searchGroup,
+  summarize,
+  changesBetween,
+  difference,
+} from '../src/compareData.ts'
 const row = {
   sessionId: 'a',
   turnId: 'a1',
@@ -81,4 +88,29 @@ test('tool comparison separates inferred calls, groups by category, and prioriti
   assert.equal(a.errors, 1)
   assert.equal(a.tools.size, 2)
   assert.equal(changesBetween(a.tools, new Map())[0].left.step, 'failed')
+})
+
+test('direct channel comparison uses filtered providers and reports separate cache coverage', () => {
+  const records = [
+    { ...row, tokens: 10, usage: { input: 8, cached: 2, output: 2 } },
+    { ...row, source: 'codex', turnId: 'b', tokens: 20, usage: { input: 18, cached: 0, output: 2 } },
+    {
+      ...row,
+      source: 'claude',
+      sessionId: 'c',
+      tokens: 18,
+      usage: { input: 16, cached: 3, cacheWrite: 4, output: 2 },
+    },
+  ]
+  const [left, right] = channelPair(records, false)
+  assert.deepEqual(channelPair(records, true), [right, left])
+  assert.ok(searchGroup(right, 'Claude Code'))
+  const a = summarize(left),
+    b = summarize(right)
+  assert.equal(a.sessions, 1)
+  assert.equal(difference(a.meanTokens, b.meanTokens), 3)
+  assert.equal(difference(a.tokens, b.tokens), -12)
+  assert.equal(difference(a.cached, b.cached), 1)
+  assert.equal(difference(a.cacheWrite, b.cacheWrite), undefined)
+  assert.equal(b.cacheWrite.total, 4)
 })

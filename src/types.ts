@@ -25,6 +25,13 @@ export type Turn = {
   end?: number
   status: Status
   tokens?: number
+  costUsd?: number
+  costPartial?: boolean
+  measuredOutput?: number
+  outputMs?: number
+  inferredOutput?: number
+  inferredMs?: number
+  tier?: string
   usage?: import('./activity').Usage
   steps: Step[]
   model?: string
@@ -32,6 +39,7 @@ export type Turn = {
 export type Summary = {
   id: string
   project: string
+  source?: string
   projectId?: string
   title: string
   start: number
@@ -42,3 +50,9 @@ export type Summary = {
   revision?: string
 }
 export type Session = Summary & { turns: Turn[]; warnings?: string[] }
+export type SourceStatus = {
+  source: string
+  files: number
+  indexed: number
+  state: 'loading' | 'ready' | 'empty' | 'partial' | 'error'
+}

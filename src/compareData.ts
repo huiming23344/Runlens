@@ -1,4 +1,15 @@
+import { sourceName } from './sources.ts'
 import type { Activity } from './activity'
+
+export function channelPair(rows: Activity[], reversed: boolean) {
+  const codex: Activity[] = [],
+    claude: Activity[] = []
+  for (const row of rows) {
+    if (!row.source || row.source === 'codex') codex.push(row)
+    else if (row.source === 'claude') claude.push(row)
+  }
+  return reversed ? [claude, codex] : [codex, claude]
+}
 
 export function sessionGroups(rows: Activity[]) {
   const sessions = new Map<string, Activity[]>()
@@ -16,8 +27,8 @@ export function searchGroup(group: Activity[], query: string) {
   return (
     !term ||
     group.some((row) =>
-      [row.project, row.sessionId, row.title, row.prompt, row.model].some((value) =>
-        value?.toLowerCase().includes(term),
+      [sourceName(row.source), row.source, row.project, row.sessionId, row.title, row.prompt, row.model].some(
+        (value) => value?.toLowerCase().includes(term),
       ),
     )
   )
@@ -86,11 +97,20 @@ export function summarize(rows: Activity[]) {
         })
     }
   }
+  const tokens = sumKnown(rows, (row) => row.tokens)
   return {
+    sessions: new Set(rows.map((r) => r.sessionId)).size,
+    children: rows.filter((r) => r.parentId).length,
+    input: sumKnown(rows, (row) => row.usage?.input),
+    cached: sumKnown(rows, (row) => row.usage?.cached),
+    cacheWrite: sumKnown(rows, (row) => row.usage?.cacheWrite),
+    output: sumKnown(rows, (row) => row.usage?.output),
+    reasoning: sumKnown(rows, (row) => row.usage?.reasoning),
+    meanTokens: { ...tokens, total: tokens.known ? Math.round(tokens.total / tokens.known) : 0 },
     duration: sumKnown(rows, (row) =>
       row.start > 0 && row.end !== undefined ? row.end - row.start : undefined,
     ),
-    tokens: sumKnown(rows, (row) => row.tokens),
+    tokens,
     calls,
     inferred,
     errors,

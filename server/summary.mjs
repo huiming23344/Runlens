@@ -61,16 +61,30 @@ export function summarize(rows, days, now = new Date()) {
   return { undated, current: period(current, next), previous: period(previous, current) }
 }
 
-export function summaryResponse(params, demo, ready, activity, reply) {
+export function summaryResponse(params, demo, ready, activity, reply, status) {
   const source = params.get('source')
   const days = params.get('days')
-  if (params.size !== 2 || !['demo', 'local'].includes(source) || !['all', '1', '7', '30'].includes(days))
+  const requested = params.get('agent')
+  if (
+    params.size !== (requested === null ? 2 : 3) ||
+    ![null, 'codex', 'claude', 'all'].includes(requested) ||
+    !['demo', 'local'].includes(source) ||
+    !['all', '1', '7', '30'].includes(days)
+  )
     return reply(400, '{}')
   if (source !== (demo ? 'demo' : 'local')) return reply(409, '{}')
+  // Old clients only requested Codex. Enabling Claude in the web app must
+  // never silently broaden a private report sent to another process.
+  const agent = requested ?? (demo ? 'all' : 'codex')
+  if (status && agent !== 'all' && !status.some((s) => s.source === agent)) return reply(422, '{}')
   if (!ready) return reply(503, '{}')
   try {
     const { rows } = JSON.parse(activity(false))
-    return reply(200, JSON.stringify({ source, days, ...summarize(rows, days) }))
+    const scope = agent === 'all' ? rows : rows.filter((row) => (row.source ?? 'codex') === agent)
+    return reply(
+      200,
+      JSON.stringify({ source, days, ...(requested ? { agent } : {}), ...summarize(scope, days) }),
+    )
   } catch {
     return reply(503, '{}')
   }

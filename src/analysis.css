@@ -38,7 +38,7 @@
 }
 .an-filters {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(0, 1.1fr);
   gap: 9px;
 }
 .an-select,
@@ -107,7 +107,44 @@
 .an-empty .outline {
   margin: auto;
 }
+.an-tags {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+}
+.an-tags .an-select {
+  border-radius: 8px 0 0 8px;
+}
+.an-tags .an-select svg:first-child {
+  display: none;
+}
+.an-tags .an-select select {
+  padding-left: 10px;
+}
+.an-tags button {
+  display: grid;
+  place-items: center;
+  background: white;
+  border-radius: 0 8px 8px 0;
+  border: 1px solid #dfe3eb;
+  border-left: 0;
+  color: var(--ink);
+}
+.an-tags button:hover {
+  color: var(--accent);
+  background: #f7f7ff;
+}
+@container (max-width:930px) {
+  .an-filters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .an-tags {
+    grid-column: span 2;
+  }
+}
 @container (max-width:725px) {
+  .an-tags {
+    grid-column: span 3;
+  }
   .an-filters {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -118,11 +155,17 @@
 }
 @container (max-width:530px) {
   .an-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 7px;
+    gap: 6px;
   }
-  .an-select:last-child {
-    grid-column: span 2;
+  .an-select svg:first-child {
+    display: none;
+  }
+  .an-select select {
+    padding: 0 18px 0 7px;
+    font-size: 12px;
+  }
+  .an-select svg:last-child {
+    right: 4px;
   }
   .an-heading {
     gap: 7px;

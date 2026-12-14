@@ -1,12 +1,22 @@
-import { useMemo, useState } from 'react'
-import { ArrowUpRight, Clock3, Coins, Layers3, Wrench, X } from 'lucide-react'
+import { useMemo, useState, useRef, type RefObject, type ReactNode } from 'react'
+import { ArrowDown, ChevronRight, ArrowUpRight, Clock3, Coins, Layers3, Wrench, X } from 'lucide-react'
 import type { Activity, AnalysisProps } from './activity'
-import { amount, errors, intervals, sum, weekdays, type Metric } from './overviewData'
+import {
+  amount,
+  errors,
+  intervals,
+  sum,
+  tokenFields,
+  sourceGroups,
+  weekdays,
+  type Metric,
+} from './overviewData'
+import { sourceName } from './sources'
 import { duration } from './insightData'
 import './overview.css'
 
 const metrics = { turns: '任务轮次', tokens: 'Token', errors: '工具失败' }
-const dimensions = { project: '项目', model: '模型', role: '角色' }
+const dimensions = { project: '项目', model: '模型', role: '角色', source: '来源' }
 
 type Dimension = keyof typeof dimensions
 type Group = { key: string; name: string; tasks: Activity[] }
@@ -56,8 +66,16 @@ function rank(rows: Activity[], metric: Metric, dimension: Dimension) {
   const names = new Set<string>()
   const duplicates = new Set<string>()
   for (const row of rows) {
-    const name = dimension === 'role' ? (row.parentId ? '子代理' : '主会话') : row[dimension] || '未知'
-    const key = dimension === 'project' ? row.projectId || name : name
+    const name =
+      dimension === 'role'
+        ? row.parentId
+          ? '子代理'
+          : '主会话'
+        : dimension === 'source'
+          ? sourceName(row.source)
+          : row[dimension] || '未知'
+    const key =
+      dimension === 'project' ? row.projectId || name : dimension === 'source' ? row.source || 'codex' : name
     let group = groups.get(key)
     if (!group) {
       if (names.has(name)) duplicates.add(name)
@@ -97,20 +115,24 @@ function Switch<T extends string>({
     </div>
   )
 }
-function Tokens({ rows }: { rows: Activity[] }) {
-  const fields = (
-    [
-      ['input', '输入'],
-      ['cached', '其中缓存'],
-      ['output', '输出'],
-      ['reasoning', '其中推理'],
-    ] as const
-  ).map(([key, label]) => ({ key, label, ...sum(rows, (row) => row.usage?.[key]) }))
+function Tokens({
+  rows,
+  scope,
+  target,
+}: {
+  rows: Activity[]
+  scope: string
+  target: RefObject<HTMLElement | null>
+}) {
+  const fields = tokenFields(rows)
   return (
-    <section className="ov-card ov-usage">
+    <section className="ov-card ov-usage" ref={target} tabIndex={-1} aria-label="Token 构成">
       <div className="ov-head">
         <h3>Token 构成</h3>
-        <small>各项仅合计已记录的轮次，缓存和推理不重复相加</small>
+        <span className="ov-scope">
+          {scope} · {format(rows.length)} 轮
+        </span>
+        <small>输入含缓存读取与写入，输出含推理。各项仅统计已知轮次。</small>
       </div>
       <div className="ov-fields">
         {fields.map((f) => (
@@ -124,6 +146,165 @@ function Tokens({ rows }: { rows: Activity[] }) {
         ))}
       </div>
     </section>
+  )
+}
+const rateFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 })
+function SourceRow({
+  item,
+  active,
+  onSelect,
+  model = false,
+  jump,
+}: {
+  item: ReturnType<typeof sourceGroups>[number]
+  active: boolean
+  onSelect: () => void
+  model?: boolean
+  jump?: ReactNode
+}) {
+  const label = model ? item.key : sourceName(item.key)
+  const n = item.tasks.length
+  const rate =
+    item.rate === undefined
+      ? '未知'
+      : item.rate > 0 && item.rate < 0.01
+        ? '<0.01'
+        : rateFormat.format(item.rate)
+  return (
+    <>
+      <button
+        className={'ov-source-row' + (model ? ' ov-model-row' : '')}
+        aria-pressed={active}
+        onClick={onSelect}
+      >
+        <span title={label}>
+          <ChevronRight size={15} />
+          <b>{label}</b>
+        </span>
+        <span data-title="任务轮次">{format(n)}</span>
+        <span data-title="Token">
+          {format(item.usage.value)}
+          <small>
+            {format(item.usage.count)} / {format(n)} 轮已知
+          </small>
+        </span>
+        <span data-title="工具失败" className={item.failures ? 'ov-errors' : ''}>
+          {format(item.failures)}
+        </span>
+        <span data-title="子代理轮次">{format(item.children)}</span>
+        <span data-title="文件改动">{format(item.changes)}</span>
+        <span
+          data-title="输出 Token/s"
+          title={'已知输出 ' + format(item.output) + ' Token，合计请求耗时 ' + format(item.ms) + ' ms'}
+        >
+          {rate}
+          <small>
+            {format(item.measured)} / {format(n)} 轮可测
+          </small>
+        </span>
+      </button>
+      {jump}
+    </>
+  )
+}
+
+function SourceDetail({
+  rows,
+  open,
+  range,
+}: {
+  rows: Activity[]
+  open: AnalysisProps['open']
+  range: string[]
+}) {
+  const target = useRef<HTMLElement>(null)
+  const [selected, choose] = useState('')
+  const [model, pick] = useState('')
+  const groups = useMemo(() => sourceGroups(rows), [rows])
+  const chosen = groups.find((g) => g.key === selected)
+  const models = useMemo(() => (chosen ? sourceGroups(chosen.tasks, true) : []), [chosen])
+  const current = models.find((m) => m.key === model)
+  const details = current?.tasks ?? chosen?.tasks ?? rows
+  const scope =
+    [...new Set([...range, chosen && sourceName(chosen.key), current?.key].filter(Boolean))].join(' · ') ||
+    '当前筛选'
+  const jump = (
+    <button
+      className="ov-jump"
+      onClick={() => {
+        target.current?.focus({ preventScroll: true })
+        target.current?.scrollIntoView({ block: 'start' })
+      }}
+    >
+      查看这 {format(details.length)} 轮 <ArrowDown size={14} />
+    </button>
+  )
+  return (
+    <>
+      <section className="ov-card ov-sources">
+        <div className="ov-head">
+          <h3>来源对比</h3>
+          <small>点选来源展开模型，联动下方用量和任务明细</small>
+        </div>
+        <div className="ov-source-row ov-source-head">
+          <span>来源 · 模型</span>
+          <span>任务轮次</span>
+          <span>Token</span>
+          <span>工具失败</span>
+          <span>子代理轮次</span>
+          <span>文件改动</span>
+          <span>输出 Token/s</span>
+        </div>
+        {groups.map((item) => (
+          <div key={item.key}>
+            <SourceRow
+              item={item}
+              active={chosen === item}
+              jump={chosen === item && !current && jump}
+              onSelect={() => {
+                choose(chosen === item ? '' : item.key)
+                pick('')
+              }}
+            />
+            {chosen === item && (
+              <div className="ov-models">
+                {models.map((m) => (
+                  <SourceRow
+                    model
+                    key={m.key}
+                    item={m}
+                    active={current === m}
+                    jump={current === m && jump}
+                    onSelect={() => pick(current === m ? '' : m.key)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+        <small>
+          输出速率按已知输出 Token
+          总数除以对应请求总秒数计算，含等待时间。仅统计有明确耗时的请求，不能据此比较模型生成速度。
+        </small>
+      </section>
+      <Tokens rows={details} scope={scope} target={target} />
+      <section className="ov-card ov-list">
+        {chosen && (
+          <button
+            className="ov-clear"
+            onClick={() => {
+              choose('')
+              pick('')
+            }}
+          >
+            清除来源筛选 · {sourceName(chosen.key)}
+            {current ? ' · ' + current.key : ''}
+            <X size={14} />
+          </button>
+        )}
+        <Evidence rows={details} open={open} />
+      </section>
+    </>
   )
 }
 function Evidence({ rows, open }: AnalysisProps) {
@@ -177,7 +358,7 @@ function Evidence({ rows, open }: AnalysisProps) {
               {row.start && Number.isFinite(new Date(row.start).getTime())
                 ? when.format(row.start)
                 : '时间未知'}{' '}
-              · {row.parentId ? '子代理' : '主会话'}
+              · {sourceName(row.source)} · {row.parentId ? '子代理' : '主会话'}
             </small>
           </span>
           <span title={row.project + ' · ' + (row.model || '未知模型')}>
@@ -458,21 +639,23 @@ export default function Overview({ rows, open }: AnalysisProps) {
           </small>
         </section>
       </div>
-      <Tokens rows={rows} />
-      <section className="ov-card ov-list">
-        {(group || day) && (
-          <button
-            className="ov-clear"
-            onClick={() => {
-              pickDay('')
-              pickGroup('')
-            }}
-          >
-            清除明细筛选 · {[day?.name, group?.name].filter(Boolean).join(' · ')} <X size={14} />
-          </button>
-        )}
-        <Evidence rows={evidence} open={open} />
-      </section>
+      {(group || day) && (
+        <button
+          className="ov-clear"
+          onClick={() => {
+            pickDay('')
+            pickGroup('')
+          }}
+        >
+          清除明细筛选 · {[day?.name, group?.name].filter(Boolean).join(' · ')} <X size={14} />
+        </button>
+      )}
+      <SourceDetail
+        key={JSON.stringify([day?.key, dimension, group?.key])}
+        rows={evidence}
+        open={open}
+        range={[day?.name ?? '', group?.name ?? '']}
+      />
     </div>
   )
 }

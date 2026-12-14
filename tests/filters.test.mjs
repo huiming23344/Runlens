@@ -30,3 +30,24 @@ test('local dates include today and both endpoints, never the preceding day', ()
     rows.slice(0, 2),
   )
 })
+
+test('source and local tags combine with other filters, legacy rows are Codex', () => {
+  const tasks = rows.map((row, i) => ({
+    ...row,
+    sessionId: 's',
+    turnId: String(i),
+    source: i === 1 ? 'claude' : undefined,
+  }))
+  const ids = (id, turn) => (id === 's' && turn !== '0' ? ['tag'] : [])
+  assert.deepEqual(filterActivity(tasks, { ...initial, source: 'codex' }, now), [tasks[0], tasks[2]])
+  assert.deepEqual(
+    filterActivity(tasks, { ...initial, source: 'codex', label: 'tag', role: 'child' }, now, ids),
+    [tasks[2]],
+  )
+  assert.deepEqual(
+    filterActivity(tasks, { ...initial, source: 'claude', label: 'tag', condition: 'errors' }, now, ids),
+    [tasks[1]],
+  )
+  assert.deepEqual(filterActivity(tasks, { ...initial, label: 'missing' }, now, ids), [])
+  assert.deepEqual(filterActivity(tasks, { ...initial, label: 'tag' }, now), [])
+})

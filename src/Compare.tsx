@@ -1,7 +1,8 @@
+import { sourceName } from './sources'
 import { useMemo, useState } from 'react'
 import { ArrowLeftRight, ArrowUpRight, ChevronDown, Search, X } from 'lucide-react'
 import type { Activity, AnalysisProps, OpenActivity } from './activity'
-import { sessionGroups, searchGroup, summarize, changesBetween, difference } from './compareData'
+import { channelPair, sessionGroups, searchGroup, summarize, changesBetween, difference } from './compareData'
 import './compare.css'
 
 type Selection = { session: string; turn?: string }
@@ -81,7 +82,7 @@ function Picker({
           <input
             autoFocus
             type="search"
-            placeholder="项目、标题、提问或模型"
+            placeholder="来源、项目、标题、提问或模型"
             value={query}
             aria-label={side + ' 搜索关键词'}
             onChange={(e) => setQuery(e.target.value)}
@@ -104,7 +105,8 @@ function Picker({
           {!matches.includes(group) && <option value={session.sessionId}>当前 · {session.title}</option>}
           {matches.map(([row]) => (
             <option key={row.sessionId} value={row.sessionId}>
-              {row.title || '未命名会话'} · {row.project} · {date(row)} · {row.sessionId.slice(-6)}
+              {row.title || '未命名会话'} · {sourceName(row.source)} · {row.project} · {date(row)} ·{' '}
+              {row.sessionId.slice(-6)}
             </option>
           ))}
         </select>
@@ -126,7 +128,9 @@ function Picker({
         <ChevronDown size={15} />
       </label>
       <div className="cmp-model">
-        <span title={models}>{models}</span>
+        <span title={models}>
+          {sourceName(session.source)} · {models}
+        </span>
         <button onClick={() => open(selected)} aria-label={'打开 ' + side + ' 回放'}>
           {scope.length > 1 ? '回放最近一轮' : '打开回放'}
           <ArrowUpRight size={14} />
@@ -283,7 +287,36 @@ function selectedGroup(groups: Activity[][], selection: Selection | undefined, f
   }
 }
 
+function Channel({ side, rows, open }: { side: Side; rows: Activity[]; open: OpenActivity }) {
+  const recent = rows.reduce((a, b) => (a.start >= b.start ? a : b))
+  const models = [
+    ...new Set(rows.map((row) => (row.model === 'mixed' ? '混合模型' : row.model || '模型未知'))),
+  ].join('、')
+  return (
+    <div className={'cmp-card cmp-' + side}>
+      <div className="cmp-head">
+        <b>{side}</b>
+        <strong>{sourceName(recent.source)}</strong>
+        <span>
+          {new Set(rows.map((row) => row.sessionId)).size} 个会话 · {rows.length} 轮
+        </span>
+      </div>
+      <div className="cmp-model">
+        <span title={models}>{models}</span>
+        <button onClick={() => open(recent)} aria-label={'打开 ' + side + ' 最近一轮'}>
+          回放最近一轮
+          <ArrowUpRight size={14} />
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export default function Compare({ rows, open }: AnalysisProps) {
+  const [channels, switchMode] = useState(false)
+  const [reversed, swap] = useState(false)
+  const [leftChannel, rightChannel] = useMemo(() => channelPair(rows, reversed), [rows, reversed])
+  const available = !!leftChannel.length && !!rightChannel.length
   const groups = useMemo(() => sessionGroups(rows), [rows])
   const [selection, set] = useState<{ A?: Selection; B?: Selection }>({})
   if (rows.length < 2) return <div className="cmp-empty">当前范围不足两轮，请放宽筛选条件后再对比。</div>
@@ -304,70 +337,107 @@ export default function Compare({ rows, open }: AnalysisProps) {
     single && !hasBoth ? { session: first.sessionId, turn: first.turnId } : selection.B,
     second,
   )
-  const a = summarize(left.scope),
-    b = summarize(right.scope)
-  const same = left.group === right.group
+  const leftRows = channels ? leftChannel : left.scope
+  const rightRows = channels ? rightChannel : right.scope
+  const a = summarize(leftRows),
+    b = summarize(rightRows)
+  const same = !channels && left.group === right.group
   return (
     <section className="cmp" aria-label="双会话对比">
       <div className="cmp-intro">
-        <span>只对比筛选范围内的轮次。可选两个会话，也可比较同一会话中的不同轮次。</span>
-        <button onClick={() => set({ A: right.selection, B: left.selection })}>
+        <div className="cmp-pills" role="group" aria-label="对比方式">
+          <button aria-pressed={!channels} onClick={() => switchMode(false)}>
+            按会话
+          </button>
+          <button aria-pressed={channels} onClick={() => switchMode(true)}>
+            按来源
+          </button>
+        </div>
+        <button onClick={() => (channels ? swap(!reversed) : set({ A: right.selection, B: left.selection }))}>
           <ArrowLeftRight size={15} />
           交换 A / B
         </button>
       </div>
-      <div className="cmp-cards">
-        <Picker
-          side="A"
-          group={left.group}
-          groups={groups}
-          scope={left.scope}
-          open={open}
-          choose={(A) => set({ A, B: right.selection })}
-        />
-        <Picker
-          side="B"
-          group={right.group}
-          groups={groups}
-          scope={right.scope}
-          open={open}
-          choose={(B) => set({ B, A: left.selection })}
-        />
-      </div>
-      {same && left.scope.some((r) => right.scope.includes(r)) && (
-        <p role="status">两侧选择包含相同任务，请分别选择不同轮次以避免重叠。</p>
-      )}
-      <div className="cmp-box">
-        <table aria-label="执行指标对比">
-          <thead>
-            <tr>
-              <th>执行指标</th>
-              <th>A</th>
-              <th>B</th>
-              <th>B − A</th>
-            </tr>
-          </thead>
-          <tbody>
-            <Metric title="轮次" left={left.scope.length} right={right.scope.length} />
-            <Metric title="耗时合计" left={a.duration} right={b.duration} time />
-            <Metric title="Token" left={a.tokens} right={b.tokens} />
-            <Metric title="工具调用" left={a.calls} right={b.calls} />
-            <Metric title="失败调用" left={a.errors} right={b.errors} />
-            <Metric title="疑似重试" left={a.retries} right={b.retries} />
-            <Metric title="改动文件数" left={a.files.size} right={b.files.size} />
-            <Metric title="改动次数" left={a.changes} right={b.changes} />
-          </tbody>
-        </table>
-        <p>
-          耗时为各轮时长之和，包含等待和重叠区间。数据不全时只显示已知小计，不计算差值。任务难度可能不同，无法仅凭差值判断效果。
-        </p>
-        {!!(a.inferred + b.inferred) && (
+      {channels && !available ? (
+        <div className="cmp-empty">
+          当前范围缺少另一来源的任务。请确认已配置 Codex 和 Claude Code，并放宽筛选条件。
+        </div>
+      ) : (
+        <>
           <p>
-            推断操作单列，未计入工具调用。A 有 {a.inferred} 项，B 有 {b.inferred} 项。
+            {channels
+              ? '汇总筛选范围内各来源的任务。任务数量不同时，可参考每轮平均用量，并核对已知轮次。'
+              : '只对比筛选范围内的轮次。可选两个会话，也可比较同一会话中的不同轮次。'}
           </p>
-        )}
-      </div>
-      <Breakdown a={a} b={b} open={open} />
+          {channels ? (
+            <div className="cmp-cards">
+              <Channel side="A" rows={leftRows} open={open} />
+              <Channel side="B" rows={rightRows} open={open} />
+            </div>
+          ) : (
+            <div className="cmp-cards">
+              <Picker
+                side="A"
+                group={left.group}
+                groups={groups}
+                scope={left.scope}
+                open={open}
+                choose={(A) => set({ A, B: right.selection })}
+              />
+              <Picker
+                side="B"
+                group={right.group}
+                groups={groups}
+                scope={right.scope}
+                open={open}
+                choose={(B) => set({ B, A: left.selection })}
+              />
+            </div>
+          )}
+          {same && left.scope.some((r) => right.scope.includes(r)) && (
+            <p role="status">两侧选择包含相同任务，请分别选择不同轮次以避免重叠。</p>
+          )}
+          <div className="cmp-box">
+            <table aria-label="执行指标对比">
+              <thead>
+                <tr>
+                  <th>执行指标</th>
+                  <th>A</th>
+                  <th>B</th>
+                  <th>B − A</th>
+                </tr>
+              </thead>
+              <tbody>
+                {channels && <Metric title="会话" left={a.sessions} right={b.sessions} />}
+                <Metric title="轮次" left={leftRows.length} right={rightRows.length} />
+                {channels && <Metric title="子代理轮次" left={a.children} right={b.children} />}
+                <Metric title="耗时合计" left={a.duration} right={b.duration} time />
+                <Metric title="Token" left={a.tokens} right={b.tokens} />
+                {channels && <Metric title="每轮平均 Token" left={a.meanTokens} right={b.meanTokens} />}
+                <Metric title="输入 Token" left={a.input} right={b.input} />
+                <Metric title="其中缓存命中" left={a.cached} right={b.cached} />
+                <Metric title="其中缓存写入" left={a.cacheWrite} right={b.cacheWrite} />
+                <Metric title="输出 Token" left={a.output} right={b.output} />
+                <Metric title="其中推理" left={a.reasoning} right={b.reasoning} />
+                <Metric title="工具调用" left={a.calls} right={b.calls} />
+                <Metric title="失败调用" left={a.errors} right={b.errors} />
+                <Metric title="疑似重试" left={a.retries} right={b.retries} />
+                <Metric title="改动文件数" left={a.files.size} right={b.files.size} />
+                <Metric title="改动次数" left={a.changes} right={b.changes} />
+              </tbody>
+            </table>
+            <p>
+              缓存命中与写入属于输入，推理属于输出。耗时为各轮时长之和，包含等待和重叠区间。数据不全时只显示已知小计，不计算差值。任务难度可能不同，无法仅凭差值判断效果。
+            </p>
+            {!!(a.inferred + b.inferred) && (
+              <p>
+                推断操作单列，未计入工具调用。A 有 {a.inferred} 项，B 有 {b.inferred} 项。
+              </p>
+            )}
+          </div>
+          <Breakdown a={a} b={b} open={open} />
+        </>
+      )}
     </section>
   )
 }

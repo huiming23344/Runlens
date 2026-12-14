@@ -1,0 +1,78 @@
+.git-proof {
+  margin: 22px 0 0;
+  font-size: 13px;
+  color: #27344c;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.git-proof-bar,
+.git-proof-head,
+.git-proof-actions,
+.git-proof-file > div,
+.git-proof button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.git-proof-bar,
+.git-proof-head,
+.git-proof-actions {
+  flex-wrap: wrap;
+}
+.git-proof-bar b {
+  font-size: 16px;
+}
+.git-proof button {
+  font-size: 12px;
+  color: #4a41c4;
+  border-radius: 7px;
+  background: #f2f1ff;
+  padding: 7px 10px;
+}
+.git-proof-bar button,
+.git-proof time {
+  margin-left: auto;
+}
+.git-proof-time,
+.git-proof time {
+  font-size: 12px;
+  color: #637089;
+}
+.git-proof-time {
+  margin-top: 6px;
+}
+.git-proof-state,
+.git-proof-count {
+  background: #f5f7fc;
+  padding: 12px;
+  border-radius: 9px;
+}
+.git-proof-count {
+  font-weight: 600;
+}
+.git-proof article {
+  margin-top: 15px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.git-proof-head,
+.git-proof-file {
+  padding: 11px 13px;
+}
+.git-proof-head {
+  background: #f9faff;
+  color: #4a41c4;
+}
+.git-proof-file {
+  border-top: 1px solid var(--border);
+}
+.git-proof-file > div:first-child svg {
+  color: #06795f;
+}
+.git-proof-actions {
+  margin-top: 8px;
+}
+.git-proof article p {
+  padding: 0 13px;
+}

@@ -16,6 +16,10 @@ function list(db, params, demo, files, cache, abort) {
   const q = (params.get('q') || '').trim().toLowerCase()
   const where = ['1']
   const args = []
+  if (params.get('source')) {
+    where.push("coalesce(json_extract(summary, '$.source'), 'codex')=?")
+    args.push(params.get('source'))
+  }
   if (params.get('parent')) {
     where.push("json_extract(summary, '$.parentId')=?")
     args.push(params.get('parent'))
@@ -24,23 +28,15 @@ function list(db, params, demo, files, cache, abort) {
     where.push('project=?')
     args.push(project)
   }
-  if (q && !cache) {
-    where.push('instr(searchable, ?) > 0')
-    args.push(q)
-  }
   const query = ' FROM latest WHERE ' + where.join(' AND ')
   const ordered = 'SELECT summary' + query + ' ORDER BY updated DESC, id'
-  // Count and page matches together, so a text search reads each body only once.
-  const matches = cache
-    ? bodyMatches(db, cache, query, args, q, abort)
-    : q
-      ? db.prepare(ordered).all(...args)
-      : null
-  const rows = matches
-    ? matches.slice(offset, offset + limit)
-    : db.prepare(ordered + ' LIMIT ? OFFSET ?').all(...args, limit, offset)
+  const { rows, total } = q
+    ? searchPage(db, cache, query, args, q, abort, offset, limit)
+    : {
+        rows: db.prepare(ordered + ' LIMIT ? OFFSET ?').all(...args, limit, offset),
+        total: db.prepare('SELECT count(*) AS n' + query).get(...args).n,
+      }
   const sessions = rows.map((row) => JSON.parse(row.summary))
-  const total = matches?.length ?? db.prepare('SELECT count(*) AS n' + query).get(...args).n
   const projects = db
     .prepare('SELECT DISTINCT project FROM latest ORDER BY project COLLATE NOCASE')
     .all()
@@ -80,18 +76,21 @@ function textIndex(db) {
   }
 }
 
-function bodyMatches(db, cache, query, args, q, abort) {
+function searchPage(db, cache, query, args, q, abort, offset, limit) {
   const needle = Buffer.from(q)
   const matches = []
+  let total = 0
   // One iteration pins a consistent read snapshot for both metadata and details.
   const rows = db.prepare(
     'SELECT file,summary,instr(searchable, ?) AS hit' + query + ' ORDER BY updated DESC,id',
   )
   for (const row of rows.iterate(q, ...args)) {
     if (abort && Atomics.load(abort, 0)) break
-    if (row.hit || cache(row.file, JSON.parse(row.summary).revision).includes(needle)) matches.push(row)
+    if (!row.hit && !(cache && cache(row.file, JSON.parse(row.summary).revision).includes(needle))) continue
+    if (total >= offset && matches.length < limit) matches.push(row)
+    total++
   }
-  return matches
+  return { rows: matches, total }
 }
 
 if (parentPort && workerData?.search) {
@@ -100,9 +99,10 @@ if (parentPort && workerData?.search) {
   const cache = textIndex(db)
   parentPort.on('message', ({ id, params, files, abort }) => {
     try {
+      const filters = new URLSearchParams(params)
       const result = Atomics.load(abort, 0)
         ? null
-        : list(db, new URLSearchParams(params), false, files, cache, abort)
+        : list(db, filters, false, files, filters.get('scope') === 'body' ? cache : null, abort)
       parentPort.postMessage({ id, result })
     } catch {
       parentPort.postMessage({ id, error: true })
@@ -153,7 +153,7 @@ export function createSearch(db, path, demo) {
   }
   function request(params, files, res) {
     const body = params.get('scope') === 'body' && params.get('q')?.trim()
-    if (!body || demo) return list(db, params, demo, files, body ? textIndex(db) : null)
+    if (!params.get('q')?.trim() || demo) return list(db, params, demo, files, body ? textIndex(db) : null)
     clearTimeout(timer)
     worker ??= startWorker()
     const id = ++next

@@ -51,6 +51,16 @@ test('Codex report defaults to demo and cannot silently switch sources', async (
   assert.equal(current.turns, 24)
   assert.equal(current.tokenTurns, 22)
   assert.equal(current.tokens, 67906)
+  const segmented = []
+  for (const agent of ['codex', 'claude']) {
+    const selected = await run('--port', port, '--agent', agent)
+    assert.equal(selected.code, 0, selected.stderr)
+    const data = JSON.parse(selected.stdout)
+    assert.equal(data.agent, agent)
+    assert.ok(data.current.childTurns > 0)
+    segmented.push(data.current)
+  }
+  for (const k of Object.keys(current)) assert.equal(segmented[0][k] + segmented[1][k], current[k], k)
   const mismatch = await run('--port', port, '--local')
   assert.equal(mismatch.code, 1)
   assert.equal(mismatch.stdout, '')
@@ -127,6 +137,7 @@ test('Codex report rejects alternate hosts, invalid windows and arbitrary option
     ['--port', '1234@SECRET'],
     ['--port', '65536'],
     ['--days', '2'],
+    ['--agent', 'SECRET'],
     ['--url', 'SECRET'],
   ]) {
     const result = await run(...args)

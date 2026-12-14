@@ -11,6 +11,9 @@ import { createSearch, latestView } from './search.mjs'
 import { summaryResponse } from './summary.mjs'
 import { activityReader } from './activity.mjs'
 import { database, save } from './indexer.mjs'
+import { createDiagnostics } from './diagnostics.mjs'
+import { gitWindow } from './git.mjs'
+import { sourcePaths } from './sources.mjs'
 
 const dist = fileURLToPath(new URL('../dist', import.meta.url))
 const mime = {
@@ -36,12 +39,17 @@ export async function start({
   port = Number(process.env.RUNLENS_PORT ?? process.env.PORT ?? 4317),
   root = process.env.RUNLENS_SESSIONS || join(homedir(), '.codex', 'sessions'),
   cache = process.env.RUNLENS_CACHE || join(homedir(), '.cache', 'runlens'),
+  sources,
+  gitRoot,
 } = {}) {
   let path = ':memory:'
+  let sourceStatus
   if (!demo) {
-    root = resolve(root)
+    sources = sourcePaths(root, sources)
+    sourceStatus = Object.keys(sources).map((source) => ({ source, files: 0, indexed: 0, state: 'loading' }))
     await mkdir(cache, { recursive: true, mode: 0o700 })
-    const key = createHash('sha256').update(root).digest('hex').slice(0, 16)
+    const identity = sources.codex && sourceStatus.length === 1 ? sources.codex : JSON.stringify(sources)
+    const key = createHash('sha256').update(identity).digest('hex').slice(0, 16)
     path = join(cache, 'index-v1-' + key + '.sqlite')
     const handle = await open(path, constants.O_RDWR | constants.O_CREAT | constants.O_NOFOLLOW, 0o600)
     await handle.close()
@@ -63,8 +71,13 @@ export async function start({
     const { sessions } = await import('./demo.mjs')
     sessions.forEach((s, i) => save(db, s.id, 'demo', s, -i))
     files = sessions.length
+    sourceStatus = Object.entries(Object.groupBy(sessions, (s) => s.source ?? 'codex')).map(
+      ([source, rows]) => ({ source, files: rows.length, indexed: rows.length, state: 'ready' }),
+    )
   }
   const activity = activityReader(db)
+  const diagnostics = createDiagnostics()
+  const readSession = db.prepare('SELECT detail FROM latest WHERE id=?')
   const server = createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -99,7 +112,28 @@ export async function start({
         return
       }
       if (route === '/api/summary') {
-        return summaryResponse(url.searchParams, demo, summaryReady, activity, reply)
+        return summaryResponse(url.searchParams, demo, summaryReady, activity, reply, sourceStatus)
+      }
+      if (route === '/api/diagnostics') {
+        const indexed = sourceStatus.reduce((n, s) => n + s.indexed, 0)
+        return reply(
+          200,
+          JSON.stringify({
+            ...diagnostics({ files, indexed, ready: summaryReady, demo, activity }),
+            sourceStatus,
+          }),
+        )
+      }
+      if (route === '/api/git') {
+        const sessionId = url.searchParams.get('session')
+        const turnId = url.searchParams.get('turn')
+        if (!sessionId || !turnId || url.searchParams.size !== 2) return reply(400, '{}')
+        const row = readSession.get(sessionId)
+        if (!row) return reply(404, '{}')
+        const session = JSON.parse(gunzipSync(row.detail))
+        if (!session.turns.some((t) => t.id === turnId)) return reply(404, '{}')
+        const evidence = await gitWindow({ root: gitRoot, demo, session, turnId })
+        return reply(200, JSON.stringify(evidence))
       }
       if (route === '/api/activity') {
         const gzip = acceptsGzip(req)
@@ -110,13 +144,16 @@ export async function start({
       }
       if (route === '/api/sessions') {
         const results = await search.list(url.searchParams, files, res)
-        if (!res.destroyed) return reply(200, JSON.stringify(results))
+        if (res.destroyed || !results) return
+        results.sourceStatus = sourceStatus
+        results.sources = sourceStatus.map((s) => s.source)
+        if (sourceStatus.some((s) => s.source !== 'codex'))
+          results.indexed = sourceStatus.reduce((n, s) => n + s.indexed, 0)
+        return reply(200, JSON.stringify(results))
         return
       }
       if (route.startsWith('/api/session/')) {
-        const row = db
-          .prepare('SELECT detail FROM latest WHERE id=?')
-          .get(decodeURIComponent(route.slice('/api/session/'.length)))
+        const row = readSession.get(decodeURIComponent(route.slice('/api/session/'.length)))
         if (!row) return reply(404, '{}')
         res.setHeader('Vary', 'Accept-Encoding')
         if (acceptsGzip(req)) {
@@ -138,10 +175,14 @@ export async function start({
   await new Promise((ok, fail) => server.once('error', fail).listen(port, '127.0.0.1', ok))
   if (!demo) {
     worker = new Worker(new URL('./indexer.mjs', import.meta.url), {
-      workerData: { runlens: true, path, root },
+      workerData: { runlens: true, path, sources },
     })
     let warned = false
     worker.on('message', (message) => {
+      if (message.sourceStatus && JSON.stringify(message.sourceStatus) !== JSON.stringify(sourceStatus)) {
+        sourceStatus = message.sourceStatus
+        broadcast()
+      }
       if (message.ready !== undefined) summaryReady = message.ready
       if (message.error) summaryReady = false
       if (message.error && !warned) {
@@ -170,7 +211,16 @@ export async function start({
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const app = await start({ demo: process.argv.includes('--demo') })
+  const app = await start({
+    demo: process.argv.includes('--demo'),
+    root: process.env.RUNLENS_CODEX === '0' ? null : undefined,
+    sources: {
+      claude:
+        process.env.RUNLENS_CLAUDE ||
+        (process.argv.includes('--claude') ? join(homedir(), '.claude', 'projects') : undefined),
+    },
+    gitRoot: process.env.RUNLENS_GIT_ROOT,
+  })
   console.log('Runlens', app.url, process.argv.includes('--demo') ? '合成演示' : '本地只读')
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => app.close())
 }

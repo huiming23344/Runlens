@@ -1,5 +1,7 @@
 import type { Activity } from './activity'
 export type Filters = {
+  source: string
+  label: string
   project: string
   role: string
   model: string
@@ -9,6 +11,8 @@ export type Filters = {
   condition: string
 }
 export const initial: Filters = {
+  source: '',
+  label: '',
   project: '',
   role: '',
   model: '',
@@ -34,14 +38,21 @@ export function dateFilter(filters: Filters, now: number) {
   start.setDate(start.getDate() + 1 - Number(filters.period))
   return [start.getTime(), tomorrow.getTime()]
 }
-export function filterActivity(rows: Activity[], filters: Filters, now: number) {
+export function filterActivity(
+  rows: Activity[],
+  filters: Filters,
+  now: number,
+  labelIds?: (sessionId: string, turnId: string) => string[],
+) {
   const [start, end] = dateFilter(filters, now)
   const { project, model, role, condition } = filters
   return rows.filter((row) => {
+    if (filters.source && filters.source !== (row.source || 'codex')) return false
     if (project && project !== row.projectId) return false
     if (model && model !== (row.model || '未知模型')) return false
     if (role && Boolean(row.parentId) !== (role === 'child')) return false
     if (filters.period && (!row.start || row.start < start || row.start >= end)) return false
+    if (filters.label && !labelIds?.(row.sessionId, row.turnId).includes(filters.label)) return false
     if (!condition) return true
     if (condition === 'retry') return row.tools.some((tool) => tool.retries)
     if (condition === 'errors') return row.tools.some((tool) => tool.errors)

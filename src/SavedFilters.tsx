@@ -12,8 +12,11 @@ const valid = (entry: Preset) =>
   Object.keys(initial).every((key) => typeof entry.filters[key as keyof Filters] === 'string')
 function load(storageKey: string): Preset[] {
   const saved = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
-  if (!Array.isArray(saved) || !saved.every(valid)) throw new Error('Invalid saved filters')
-  return saved
+  if (!Array.isArray(saved)) throw new Error('Invalid saved filters')
+  // Schemes from 0.2 had no source or label restriction.
+  const entries = saved.map((entry) => ({ ...entry, filters: { source: '', label: '', ...entry?.filters } }))
+  if (!entries.every(valid)) throw new Error('Invalid saved filters')
+  return entries
 }
 
 export default function SavedFilters({

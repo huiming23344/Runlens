@@ -22,7 +22,11 @@ Runlens 的 [Codex 插件](../plugins/runlens/plugin.json)提供一个技能 `$r
 
 ```sh
 node plugins/runlens/skills/runlens-review/scripts/report.mjs
+node plugins/runlens/skills/runlens-review/scripts/report.mjs --agent codex
+node plugins/runlens/skills/runlens-review/scripts/report.mjs --agent claude
 ```
+
+插件 0.2 支持按来源查询。合成数据里，Codex 的 15 轮中 13 轮记录用量，共 46,706 Token。Claude Code 的 9 轮均有记录，共 21,200 Token。两组任务内容不同，数字仅供核对。
 
 ## 比较自己的用量
 
@@ -34,8 +38,9 @@ node plugins/runlens/skills/runlens-review/scripts/report.mjs
 
 | 选项 | 范围 |
 | --- | --- |
-| 不指定来源 | 仅合成演示，默认连接 127.0.0.1 的 4317 端口 |
-| `--local` | 允许使用指定端口已启动的本机索引，统计全部项目，包含子代理，不跟随网页筛选 |
+| 不加 `--local` | 仅合成演示，默认连接 127.0.0.1 的 4317 端口，合计两种来源 |
+| `--local` | 使用指定端口已启动的本机索引，默认仅查 Codex，即使网页已启用 Claude Code。统计全部项目，包含子代理，不跟随网页筛选 |
+| `--agent codex`、`--agent claude`、`--agent all` | 分别选择 Codex、Claude Code、所有已启用的来源。要查询本机 Claude Code，需启动含该来源的服务并明确指定 `--local --agent claude` 或 `--local --agent all` |
 | `--days 1`、`7`、`30` | 按服务所在时区和任务开始日分组，包含尚未结束的今天，同时返回紧邻的上一段等长日历区间。全库开始日未知的轮次单列并排除 |
 | `--days all` | 默认全量，包括日期未知的轮次，无对照期 |
 

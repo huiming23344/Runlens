@@ -18,7 +18,7 @@ async function searchDuringUpdates(browser) {
       line('session_meta', { id: 'synthetic', cwd: 'demo' }) +
         line('event_msg', { type: 'user_message', message: '搜索期间持续写入' }),
     )
-    app = await start({ port: 0, root: dir, cache: join(dir, 'cache') })
+    app = await start({ port: 0, root: dir, sources: {}, cache: join(dir, 'cache') })
     page = await browser.newPage()
     page.setDefaultTimeout(5500)
     await page.route('**/api/sessions?**scope=body**', async (route) => {
@@ -169,7 +169,9 @@ try {
     await select('A 选择轮次', 'before')
     await select('B 选择轮次', 'fix')
     const compare = page.getByRole('table', { name: '执行指标对比' })
-    const tokenDiff = compare.getByRole('row').filter({ hasText: 'Token' })
+    const tokenDiff = compare
+      .getByRole('row')
+      .filter({ has: page.getByRole('rowheader', { name: 'Token', exact: true }) })
     assert.match(await tokenDiff.innerText(), /\+17,166/)
     await button('交换 A / B').click()
     assert.match(await tokenDiff.innerText(), /−17,166/)
@@ -219,6 +221,7 @@ try {
     await page.getByRole('button', { name: /最早轮首改/ }).click()
     await evidence(/return subtotal - discount/)
     await screen('预算')
+    await button('手填试算').click()
     await select('分析条件', 'retry')
     const costs = page.locator('.bud-summary')
     assert.match(await costs.innerText(), /未知/)
